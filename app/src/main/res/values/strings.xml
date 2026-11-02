@@ -38,10 +38,53 @@
     <string name="home_auto_monitoring">Auto Monitoring (JieLi)</string>
     <string name="home_notify">Notify / Contacts</string>
     <string name="home_lift_wrist">Lift Wrist Awaken</string>
+    <string name="feature_event_reminder">Event Reminder</string>
     <string name="lift_wrist_note">When this is on, the watch screen lights up when you raise your wrist and turn it toward yourself. This page reads the switch with getFlipLightUpEnable and writes it with setFlipLightUpEnable. Tap Refresh to retry a failed read. A failed save restores the display only; no rollback command is sent.</string>
     <string name="lift_wrist_read_failed">Could not read the switch. Tap Refresh to retry.</string>
     <string name="lift_wrist_reading">Reading lift-wrist awaken…</string>
     <string name="lift_wrist_saving">Saving lift-wrist awaken…</string>
+    <string name="event_reminder_empty">No reminders</string>
+    <string name="event_reminder_hint">You can set up to %1$d reminders</string>
+    <string name="event_reminder_desc">Read, add, edit, turn on or off, and delete event reminders. Preset types send an empty title and show the localized type name. A custom title can be up to 15 characters and cannot contain spaces. WL devices use reminder IDs 6–15, with at most 10 reminders. Other devices let the SDK assign the ID.</string>
+    <string name="event_reminder_name">Title</string>
+    <string name="event_reminder_time">Time</string>
+    <string name="event_reminder_repeat">Repeat cycle</string>
+    <string name="event_reminder_save">Save</string>
+    <string name="event_reminder_switch">Reminder switch</string>
+    <string name="event_reminder_delete_confirm">Are you sure you want to delete it?</string>
+    <string name="event_reminder_limit">You can set up to %1$d reminders</string>
+    <string name="event_reminder_conflict">A reminder is already set for this time</string>
+    <string name="event_reminder_no_id">No reminder ID is available (6–15)</string>
+    <string name="event_reminder_need_connection">Connect a device before using event reminders.</string>
+    <string name="event_reminder_loading">Reading reminders…</string>
+    <string name="event_reminder_load_failed">Could not read reminders: %1$s</string>
+    <string name="event_reminder_saving">Saving reminder…</string>
+    <string name="event_reminder_save_failed">Could not save the reminder: %1$s</string>
+    <string name="event_reminder_delete_failed">Could not delete the reminder: %1$s</string>
+    <string name="event_reminder_type_meeting">Meeting</string>
+    <string name="event_reminder_type_sleep">Sleep</string>
+    <string name="event_reminder_type_event">Event</string>
+    <string name="event_reminder_type_sport">Sport</string>
+    <string name="event_reminder_type_medicine">Medicine</string>
+    <string name="event_reminder_type_eat">Eat</string>
+    <string name="event_reminder_type_bill">Bills</string>
+    <string name="event_reminder_type_custom">Custom</string>
+    <string name="event_reminder_day_sun">S</string>
+    <string name="event_reminder_day_mon">M</string>
+    <string name="event_reminder_day_tue">T</string>
+    <string name="event_reminder_day_wed">W</string>
+    <string name="event_reminder_day_thu">T</string>
+    <string name="event_reminder_day_fri">F</string>
+    <string name="event_reminder_day_sat">S</string>
+    <string-array name="event_reminder_week_abbr">
+        <item>Mon</item>
+        <item>Tue</item>
+        <item>Wed</item>
+        <item>Thu</item>
+        <item>Fri</item>
+        <item>Sat</item>
+        <item>Sun</item>
+    </string-array>
     <string name="feature_electronic_card">Electronic Card</string>
     <string name="ecard_add">Add</string>
     <string name="ecard_empty">No cards yet</string>

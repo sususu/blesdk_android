@@ -1040,6 +1040,57 @@ class BleRepository(private val application: Application) {
         awaitVoid("addReminderV2 failed id=${reminder.id}") { BluetoothSDK.addReminderV2(reminder, it) }
     }
 
+    /** Older protocols let the SDK assign the reminder id. */
+    suspend fun addReminder(reminder: Reminder) {
+        val time = reminder.firstTimePoint
+        Log.i(TAG, "addReminder enter type=${reminder.type} time=${time?.hour}:${time?.minute}")
+        try {
+            awaitVoid("addReminder failed") { BluetoothSDK.addReminder(reminder, it) }
+            Log.i(TAG, "addReminder success id=${reminder.id}")
+        } catch (error: Exception) {
+            Log.e(TAG, "addReminder failed", error)
+            throw error
+        }
+    }
+
+    /**
+     * WL event reminders use a caller-supplied id.
+     * HaWoFit allocates 6..15 and keeps at most 10 reminders; this is separate from the 6..10 JieLi demo helper.
+     */
+    suspend fun addEventReminderV2(reminder: Reminder) {
+        require(reminder.id in 6..15) { "WL event reminder ID must be in 6..15: ${reminder.id}" }
+        Log.i(TAG, "addEventReminderV2 enter id=${reminder.id} type=${reminder.type}")
+        try {
+            awaitVoid("addReminderV2 failed id=${reminder.id}") { BluetoothSDK.addReminderV2(reminder, it) }
+            Log.i(TAG, "addEventReminderV2 success id=${reminder.id}")
+        } catch (error: Exception) {
+            Log.e(TAG, "addEventReminderV2 failed id=${reminder.id}", error)
+            throw error
+        }
+    }
+
+    suspend fun editReminder(reminder: Reminder) {
+        Log.i(TAG, "editReminder enter id=${reminder.id} on=${reminder.isOn} type=${reminder.type}")
+        try {
+            awaitVoid("editReminder failed id=${reminder.id}") { BluetoothSDK.editReminder(reminder, it) }
+            Log.i(TAG, "editReminder success id=${reminder.id}")
+        } catch (error: Exception) {
+            Log.e(TAG, "editReminder failed id=${reminder.id}", error)
+            throw error
+        }
+    }
+
+    suspend fun delReminderBy(id: Int) {
+        Log.i(TAG, "delReminderBy enter id=$id")
+        try {
+            awaitVoid("delReminderBy failed id=$id") { BluetoothSDK.delReminderBy(id, it) }
+            Log.i(TAG, "delReminderBy success id=$id")
+        } catch (error: Exception) {
+            Log.e(TAG, "delReminderBy failed id=$id", error)
+            throw error
+        }
+    }
+
     /** Deletes reminders only (0x9C action 0x04), not the combined alarm/reminder collection. */
     suspend fun delAllReminders() =
         awaitVoid("delAllReminder failed") { BluetoothSDK.delAllReminder(it) }

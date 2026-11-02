@@ -27,6 +27,7 @@ import com.huawo.nt.sdkdemo.ui.features.JLDataSyncFragment
 import com.huawo.nt.sdkdemo.ui.features.AlbumTransferFragment
 import com.huawo.nt.sdkdemo.ui.features.AutoMonitoringFragment
 import com.huawo.nt.sdkdemo.ui.features.ElectronicCardListFragment
+import com.huawo.nt.sdkdemo.ui.features.EventReminderListFragment
 import com.huawo.nt.sdkdemo.ui.features.GoalsFragment
 import com.huawo.nt.sdkdemo.ui.features.JLOtaUpgradeFragment
 import com.huawo.nt.sdkdemo.ui.features.LiftWristAwakenFragment
@@ -129,6 +130,9 @@ class HomeFragment : Fragment() {
         }
         binding.btnLiftWrist.setOnClickListener {
             if (viewModel.prepareFeature()) openFeature(LiftWristAwakenFragment())
+        }
+        binding.btnEventReminder.setOnClickListener {
+            if (viewModel.prepareFeature()) openFeature(EventReminderListFragment())
         }
         binding.btnManualMeasureJl.setOnClickListener {
             if (viewModel.prepareFeature()) openFeature(ManualMeasurementFragment())
@@ -278,6 +282,7 @@ class HomeFragment : Fragment() {
         binding.btnReminderListenerJl.isEnabled = canFeature
         binding.btnElectronicCard.isEnabled = canFeature
         binding.btnLiftWrist.isEnabled = canFeature
+        binding.btnEventReminder.isEnabled = canFeature
         binding.btnManualMeasureJl.isEnabled = canFeature
         binding.btnNotify.isEnabled = canFeature
         binding.btnMusic.isEnabled = canFeature

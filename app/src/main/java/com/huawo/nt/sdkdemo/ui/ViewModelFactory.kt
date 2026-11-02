@@ -16,6 +16,8 @@ import com.huawo.nt.sdkdemo.ui.features.AgpsUpdateViewModel
 import com.huawo.nt.sdkdemo.ui.features.AutoMonitoringViewModel
 import com.huawo.nt.sdkdemo.ui.features.ElectronicCardEditViewModel
 import com.huawo.nt.sdkdemo.ui.features.ElectronicCardListViewModel
+import com.huawo.nt.sdkdemo.ui.features.EventReminderEditViewModel
+import com.huawo.nt.sdkdemo.ui.features.EventReminderListViewModel
 import com.huawo.nt.sdkdemo.ui.features.GoalsViewModel
 import com.huawo.nt.sdkdemo.ui.features.LiftWristAwakenViewModel
 import com.huawo.nt.sdkdemo.ui.features.JLOtaUpgradeViewModel
@@ -89,6 +91,10 @@ class ViewModelFactory(
                 ElectronicCardListViewModel(application, repository) as T
             modelClass.isAssignableFrom(ElectronicCardEditViewModel::class.java) ->
                 ElectronicCardEditViewModel(application, repository) as T
+            modelClass.isAssignableFrom(EventReminderListViewModel::class.java) ->
+                EventReminderListViewModel(application, repository) as T
+            modelClass.isAssignableFrom(EventReminderEditViewModel::class.java) ->
+                EventReminderEditViewModel(application, repository) as T
             else -> throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")
         }
     }

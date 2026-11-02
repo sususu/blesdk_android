@@ -1,0 +1,245 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/home_background"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/home_background"
+        android:minHeight="?attr/actionBarSize"
+        app:navigationIcon="?attr/homeAsUpIndicator"
+        app:navigationIconTint="@color/home_accent"
+        app:title="@string/feature_event_reminder"
+        app:titleCentered="true"
+        app:titleTextAppearance="@style/TextAppearance.SDKDemo.Home.Toolbar"
+        app:titleTextColor="@color/home_text" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/home_separator" />
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <com.google.android.material.card.MaterialCardView style="@style/Widget.SDKDemo.Home.Card">
+
+                <LinearLayout style="@style/Widget.SDKDemo.Home.CardContent">
+
+                    <LinearLayout
+                        style="@style/Widget.SDKDemo.Home.Row"
+                        android:layout_marginTop="0dp">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/type_meeting"
+                            style="@style/Widget.SDKDemo.EventReminder.Type"
+                            android:tag="Meet"
+                            android:text="@string/event_reminder_type_meeting" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/type_sleep"
+                            style="@style/Widget.SDKDemo.EventReminder.Type"
+                            android:tag="Sleep"
+                            android:text="@string/event_reminder_type_sleep" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/type_event"
+                            style="@style/Widget.SDKDemo.EventReminder.Type"
+                            android:tag="Personal"
+                            android:text="@string/event_reminder_type_event" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/type_sport"
+                            style="@style/Widget.SDKDemo.EventReminder.Type"
+                            android:layout_marginEnd="0dp"
+                            android:tag="TakeExercises"
+                            android:text="@string/event_reminder_type_sport" />
+                    </LinearLayout>
+
+                    <LinearLayout style="@style/Widget.SDKDemo.Home.Row">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/type_medicine"
+                            style="@style/Widget.SDKDemo.EventReminder.Type"
+                            android:tag="TakePills"
+                            android:text="@string/event_reminder_type_medicine" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/type_eat"
+                            style="@style/Widget.SDKDemo.EventReminder.Type"
+                            android:tag="Eat"
+                            android:text="@string/event_reminder_type_eat" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/type_bill"
+                            style="@style/Widget.SDKDemo.EventReminder.Type"
+                            android:tag="BillingDate"
+                            android:text="@string/event_reminder_type_bill" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/type_custom"
+                            style="@style/Widget.SDKDemo.EventReminder.Type"
+                            android:layout_marginEnd="0dp"
+                            android:tag="Custom"
+                            android:text="@string/event_reminder_type_custom" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:text="@string/event_reminder_name"
+                        android:textColor="@color/home_text"
+                        android:textSize="16sp" />
+
+                    <EditText
+                        android:id="@+id/content_input"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/bg_event_reminder_input"
+                        android:imeOptions="actionDone"
+                        android:importantForAutofill="no"
+                        android:inputType="text"
+                        android:maxLength="15"
+                        android:paddingHorizontal="15dp"
+                        android:paddingVertical="10dp"
+                        android:textColor="@color/home_text"
+                        android:textSize="16sp"
+                        tools:text="Meeting" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:text="@string/event_reminder_time"
+                        android:textColor="@color/home_text"
+                        android:textSize="16sp" />
+
+                    <TextView
+                        android:id="@+id/time_value"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:background="?attr/selectableItemBackground"
+                        android:paddingVertical="4dp"
+                        android:textColor="@color/home_text"
+                        android:textSize="24sp"
+                        tools:text="09:30" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:text="@string/event_reminder_repeat"
+                        android:textColor="@color/home_text"
+                        android:textSize="16sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/day_sun"
+                            style="@style/Widget.SDKDemo.EventReminder.Day"
+                            android:tag="6"
+                            android:text="@string/event_reminder_day_sun" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/day_mon"
+                            style="@style/Widget.SDKDemo.EventReminder.Day"
+                            android:tag="0"
+                            android:text="@string/event_reminder_day_mon" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/day_tue"
+                            style="@style/Widget.SDKDemo.EventReminder.Day"
+                            android:tag="1"
+                            android:text="@string/event_reminder_day_tue" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/day_wed"
+                            style="@style/Widget.SDKDemo.EventReminder.Day"
+                            android:tag="2"
+                            android:text="@string/event_reminder_day_wed" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/day_thu"
+                            style="@style/Widget.SDKDemo.EventReminder.Day"
+                            android:tag="3"
+                            android:text="@string/event_reminder_day_thu" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/day_fri"
+                            style="@style/Widget.SDKDemo.EventReminder.Day"
+                            android:tag="4"
+                            android:text="@string/event_reminder_day_fri" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/day_sat"
+                            style="@style/Widget.SDKDemo.EventReminder.Day"
+                            android:layout_marginEnd="0dp"
+                            android:tag="5"
+                            android:text="@string/event_reminder_day_sat" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ProgressBar
+                    android:id="@+id/status_progress"
+                    style="?android:attr/progressBarStyleSmall"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_marginEnd="8dp"
+                    android:indeterminateTint="@color/home_accent"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/status_text"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:textColor="@color/home_secondary"
+                    android:textSize="13sp"
+                    android:visibility="gone"
+                    tools:text="Saving reminder…"
+                    tools:visibility="visible" />
+            </LinearLayout>
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_save"
+        style="@style/Widget.SDKDemo.Home.Tile.Primary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="16dp"
+        android:layout_weight="0"
+        android:text="@string/event_reminder_save" />
+</LinearLayout>

@@ -16,6 +16,7 @@ It covers the full product flow used in production apps:
 | BluetoothSDK | **2.5.4.129** (`com.huawo.sdk.bluetoothsdk.BluetoothSDK`) |
 | AI extension | **1.5.1.29** (`com.huawo.ai.AiCenter`) |
 | API reference | [`SDK_android.md`](./SDK_android.md) (Chinese, full SDK usage) |
+| AI chat / watchface / translate | [`AI_SDK_聊天_表盘_翻译.md`](./AI_SDK_聊天_表盘_翻译.md) (ZH) · [`AI_SDK_Chat_Watchface_Translate.md`](./AI_SDK_Chat_Watchface_Translate.md) (EN) |
 
 ---
 
@@ -98,6 +99,8 @@ SDKDemo/
 ├── imagepicker/                       # Local image selection module
 ├── imagecrop/                         # Local image cropping module
 ├── SDK_android.md                     # SDK usage and AI request / response reference
+├── AI_SDK_聊天_表盘_翻译.md              # AI Q&A / watchface / translate (Chinese)
+├── AI_SDK_Chat_Watchface_Translate.md # Same guide in English
 ├── settings.gradle
 └── gradle/
 ```
@@ -427,6 +430,9 @@ The local AI AAR also needs `com.adf:oa-oas:2.5.0` from the vendor Maven reposit
 | Document | Description |
 |----------|-------------|
 | [`SDK_android.md`](./SDK_android.md) | Detailed SDK guide: integration, binding, health / monitoring §9, reminders §11, OTA §17 and AI request / response fields §23 |
+| [`AI_SDK_聊天_表盘_翻译.md`](./AI_SDK_聊天_表盘_翻译.md) | AI Q&A / watchface / translate (Chinese): init, recording paths, event flows, App notes |
+| [`AI_SDK_Chat_Watchface_Translate.md`](./AI_SDK_Chat_Watchface_Translate.md) | Same AI guide in English |
+| [`PiMaps_OfflineMap_API.md`](./PiMaps_OfflineMap_API.md) / [`PiMaps_OfflineMap_API_en.md`](./PiMaps_OfflineMap_API_en.md) | PiMaps REST API for offline map login, auth, package generation and zip download (中文 / English) |
 | This README | Demo app map: how the sample wires the SDK into UI |
 
 Recommended reading order for integrators:
@@ -435,8 +441,9 @@ Recommended reading order for integrators:
 2. `SDK_android.md` §1–§2 — integrate SDK + permissions  
 3. `SDK_android.md` §6 / §22 — bind & recommended product flow
 4. [SDK guide §9](./SDK_android.md#9-健康数据同步) / [§11](./SDK_android.md#11-闹钟与提醒) — sync, automatic / manual monitoring and reminder examples
-5. [SDK guide §23](./SDK_android.md#23-ai-分析无屏-demo) — AI setup, request / response fields and error boundaries
-6. `SDK_android.md` §14 / §17 — music push & OTA channels
+5. [`AI_SDK_Chat_Watchface_Translate.md`](./AI_SDK_Chat_Watchface_Translate.md) (EN) / [`AI_SDK_聊天_表盘_翻译.md`](./AI_SDK_聊天_表盘_翻译.md) (ZH) — watch-driven AI chat / watchface / translate
+6. [SDK guide §23](./SDK_android.md#23-ai-分析无屏-demo) — AI analysis report fields (screenless)
+7. `SDK_android.md` §14 / §17 — music push & OTA channels
 
 ---
 
