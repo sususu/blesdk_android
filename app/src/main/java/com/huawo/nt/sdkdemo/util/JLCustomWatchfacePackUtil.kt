@@ -5,7 +5,7 @@ import android.graphics.Bitmap
 import android.util.Log
 import com.huawo.sdk.bluetoothsdk.wl.media.models.MediaFileInfo
 import com.huawo.sdk.bluetoothsdk.wl.media.utils.MediaPacketBuilder
-import com.huawo.sdk.bluetoothsdk.wl.models.V10CustomWatchfaceConfig
+import com.huawo.sdk.bluetoothsdk.wl.models.V5CustomWatchfaceConfig
 import com.huawo.sdk.bluetoothsdk.wl.models.WlWatchfaceWidgetWire
 import com.qiwo.bmp_convert.BmpConvert
 import com.qiwo.bmp_convert.ConvertParam
@@ -37,7 +37,7 @@ object JLCustomWatchfacePackUtil {
 
     data class Result(
         val files: List<MediaFileInfo>,
-        val config: V10CustomWatchfaceConfig,
+        val config: V5CustomWatchfaceConfig,
     )
 
     /** Validates UI input before conversion so an invalid file or A9 element never reaches BLE. */
@@ -62,7 +62,7 @@ object JLCustomWatchfacePackUtil {
             outputs += convertBitmap(outDir, "bg_${index + 1}.png", "bg${index + 1}", bitmap)
         }
 
-        val config = V10CustomWatchfaceConfig().apply {
+        val config = V5CustomWatchfaceConfig().apply {
             displayMode = request.displayMode
             bgCount = request.backgrounds.size
             pointerStyle = request.pointerStyle
@@ -71,7 +71,7 @@ object JLCustomWatchfacePackUtil {
                 check(WlWatchfaceWidgetWire.isValidWireByte(it.wireType) && it.wireType != 0) {
                     "Invalid WL widget wire type: ${it.wireType}"
                 }
-                V10CustomWatchfaceConfig.Element(it.wireType, it.x, it.y)
+                V5CustomWatchfaceConfig.Element(it.wireType, it.x, it.y)
             }
         }
         Log.i(TAG, "build success files=${outputs.size} elements=${config.elementCount}")

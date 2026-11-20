@@ -1901,11 +1901,11 @@ import com.huawo.sdk.bluetoothsdk.BluetoothSDK;
 import com.huawo.sdk.bluetoothsdk.wl.media.WlMediaTransferCallback;
 import com.huawo.sdk.bluetoothsdk.wl.media.models.MediaFileInfo;
 import com.huawo.sdk.bluetoothsdk.wl.media.utils.MediaPacketBuilder;
-import com.huawo.sdk.bluetoothsdk.wl.models.V10CustomWatchfaceConfig;
+import com.huawo.sdk.bluetoothsdk.wl.models.V5CustomWatchfaceConfig;
 
 List<File> resourceFiles = ...;
 // resourceFiles 示例顺序：pw, bg1, bg2...
-// 这些文件必须是按 WL V10 固件协议转换后的资源文件，不是普通 jpg/png 原图。
+// 这些文件必须是按 WL V5 固件协议转换后的资源文件，不是普通 jpg/png 原图。
 // 当前配套固件使用 BmpConvert.TYPE_707N_ARGB_NO_PACK
 // 和 ConvertParam.FORMAT_ARGB_8888；Demo 自定义与 AI 表盘转换保持一致。
 
@@ -1921,24 +1921,24 @@ MediaFileInfo info = MediaFileInfo.fromFile(
     }
             }
 
-V10CustomWatchfaceConfig config = new V10CustomWatchfaceConfig();
+V5CustomWatchfaceConfig config = new V5CustomWatchfaceConfig();
 config.setBgCount(bgCount); // 背景图数量，不包含 pw
-config.setDisplayMode(V10CustomWatchfaceConfig.DISPLAY_MODE_SINGLE);
+config.setDisplayMode(V5CustomWatchfaceConfig.DISPLAY_MODE_SINGLE);
 // 可选：DISPLAY_MODE_SEQUENCE / DISPLAY_MODE_RANDOM
 config.setCoverIndex(0);
-config.setPosition(V10CustomWatchfaceConfig.POSITION_TOP);
-config.setPointerStyle(V10CustomWatchfaceConfig.POINTER_STYLE_NONE);
+config.setPosition(V5CustomWatchfaceConfig.POSITION_TOP);
+config.setPointerStyle(V5CustomWatchfaceConfig.POINTER_STYLE_NONE);
 config.setTextColorRgb(0xFFFFFF);
 
-List<V10CustomWatchfaceConfig.Element> elements = new ArrayList<>();
-elements.add(new V10CustomWatchfaceConfig.Element(
-                     V10CustomWatchfaceConfig.ELEMENT_TIME,
+List<V5CustomWatchfaceConfig.Element> elements = new ArrayList<>();
+elements.add(new V5CustomWatchfaceConfig.Element(
+                     V5CustomWatchfaceConfig.ELEMENT_TIME,
         100,
                      120
 ));
         config.setElements(elements);
 
-BluetoothSDK.installWlCustomWatchfaceV10(files, config, new WlMediaTransferCallback() {
+BluetoothSDK.installWlCustomWatchfaceV5(files, config, new WlMediaTransferCallback() {
     @Override public void onReady() { }
 
     @Override public void onProgress(float progress) {
@@ -3188,7 +3188,7 @@ private void syncEnvironmentAndEndBind() {
 
 ## 23. AI 分析（无屏 Demo）
 
-主页面统一为一个“AI”入口，打开卡片菜单：“使用指引”“AI DEMO”，以及“AI 分析”分组下的运动健康分析、AI 洞察、身体状态及 AI 睡眠（天／周／月）六个入口；按钮按三列排列，长文字保持字号换行。使用指引保留完整的原集成说明。AI DEMO 采用独立卡片布局，保留设备 ID、录音模式、平台 Spinner、尺寸、原有操作按钮和图片预览，日志默认收起、可展开；复用原 `AiWatchfaceFragment` 的初始化／录音／表盘流程，不改变表盘 Tab 原布局，也不把平台选择改成仅杰理的开关。每个分析入口通过参数选择对应报告，复用 `AiAnalysisFragment`，以状态、参数配置、功能操作和执行结果卡片展示，保留原说明文字、三项身份配置、重新初始化按钮及本次功能的请求按钮。健康输入为固定模拟数据，实际调用 AI SDK 和云端服务；不是本地伪造报告，不自动读取设备健康数据，也不把结果下发手表或写入数据库。
+主页面统一为一个“AI”入口，打开卡片菜单：“使用指引”“AI DEMO”，以及“AI 分析”分组下的运动健康分析、AI 洞察、身体状态及 AI 睡眠日报四个入口；按钮按三列排列，长文字保持字号换行。使用指引保留完整的原集成说明。AI DEMO 采用独立卡片布局，保留设备 ID、录音模式、平台 Spinner、尺寸、原有操作按钮和图片预览，日志默认收起、可展开；复用原 `AiWatchfaceFragment` 的初始化／录音／表盘流程，不改变表盘 Tab 原布局，也不把平台选择改成仅杰理的开关。每个分析入口通过参数选择对应报告，复用 `AiAnalysisFragment`，以状态、参数配置、功能操作和执行结果卡片展示，保留原说明文字、三项身份配置、重新初始化按钮及本次功能的请求按钮。健康输入为固定模拟数据，实际调用 AI SDK 和云端服务；不是本地伪造报告，不自动读取设备健康数据，也不把结果下发手表或写入数据库。
 
 本章三类 OmniAgent 请求的参数含义、返回字段及分级参考厂商《[琦沃健康 SDK说明文档](https://adflash.feishu.cn/wiki/HYHnwANniiAKV6kdDUIczw18nm7)》（2026-10-14 核对），并说明当前 SDK 封装与 HaWoFit 解析规则。该厂商页面覆盖睡眠、运动洞察和身体状况；运动健康报告的字段转换另以当前 `AFlashHealthAnalysisHandler`／`HealthAnalysisResult` 实现为依据。示例 JSON 用于说明结构，不是实际服务调用结果。
 
@@ -3197,6 +3197,8 @@ private void syncEnvironmentAndEndBind() {
 ### 23.1 依赖与权限
 
 当前 Demo 的本地交付版本为 `BluetoothSDK-2.5.4.129.aar` 和 `ai-1.5.1.30.aar`。AI 包是独立扩展，并非 BluetoothSDK 内置能力；本地 AAR 不携带 Maven 的传递依赖描述，不能只复制一个 `ai-*.aar` 就认为集成完成。
+
+两个 AAR 由 `bluesdk_noscreen` 的 `c4ca8fce` 构建，文件名中的版本号沿用 SDK 模块配置。
 
 当前 Demo 的配套厂商包包括 `QW_release_V4.7.2.aar`（AFlash）、`qjs-watchface-15.0.16.aar`、`BmpConvert_V1.6.0_10608_qiwo.aar`、`jl_pack_resource_V1.0.0_10_qiwo.aar`，以及所需 `sifliezipsdk`／`siflicore`／`sifliwatchfacesdk`。这是 Demo 完整运行时清单中的 AI 相关部分，不声明为任意产品都可裁剪的最小依赖；`AiCenter` 共用表盘等类型，裁剪需核对厂商交付要求。
 
@@ -3241,7 +3243,7 @@ com.huawo.ai.AiCenter.getInstance().setApplication(this);
 
 ### 23.3 OmniAgent 页面初始化与就绪状态
 
-洞察、身体状态和日／周／月睡眠使用同一套 OmniAgent 初始化流程。AI 菜单只负责导航，不初始化或提交报告；Demo 在进入选定分析功能页时沿用页面初始化，收到成功回调后才启用当前页对应的 OmniAgent 报告按钮。每页使用自己的 `AiAnalysisViewModel`，原有忙碌／就绪状态收集逻辑继续控制输入框、初始化按钮和报告按钮，通用卡片渲染不覆盖鉴权未就绪时的禁用状态。点击报告按钮只提交当前报告，不重复执行初始化。运动健康分析仍保留 §23.4 的独立 AFlash 点击初始化。
+洞察、身体状态和睡眠日报使用同一套 OmniAgent 初始化流程。AI 菜单只负责导航，不初始化或提交报告；Demo 在进入选定分析功能页时沿用页面初始化，收到成功回调后才启用当前页对应的 OmniAgent 报告按钮。每页使用自己的 `AiAnalysisViewModel`，原有忙碌／就绪状态收集逻辑继续控制输入框、初始化按钮和报告按钮，通用卡片渲染不覆盖鉴权未就绪时的禁用状态。点击报告按钮只提交当前报告，不重复执行初始化。运动健康分析仍保留 §23.4 的独立 AFlash 点击初始化。
 
 以下是 SDK 初始化调用片段。`isCurrent` 由页面以配置快照和会话版本实现；退出或修改 DeviceId／渠道／AppKey 后必须使旧请求失效，不能让迟到回调恢复旧配置的按钮。
 
@@ -3293,7 +3295,7 @@ fun initializeOmniForAnalysis(
 
 ### 23.4 运动健康分析（AFlash）
 
-运动健康分析走 `AFlashScreenlessHealthAnalysisHandler`，不是上述 OmniAgent 五项报告。App 直接提供 `HealthData`；不用 `registerAppHealthAnalysisRequest()` 等待设备推送，也不发起设备健康读取命令。
+运动健康分析走 `AFlashScreenlessHealthAnalysisHandler`，不是上述 OmniAgent 报告。App 直接提供 `HealthData`；不用 `registerAppHealthAnalysisRequest()` 等待设备推送，也不发起设备健康读取命令。
 
 初始化仍沿用当前 Demo 的 `initializeHealth()`：点击运动健康分析后调用 `AiCenter.init(context, false)`、设置 `AiDeviceInfo`，并使用 AFlash 的完成回调确认初始化。`setDeviceInfo()` 内部已经会触发 AFlash 初始化，而当前 Demo 仍额外调用一次 `AFlash.initialize()` 等待确认，因此该路径存在重复初始化；本次未修改 SDK／AAR，不宣称此问题已解决，也不把这两次调用推广为所有产品的推荐初始化方式。当前 SDK 没有公开 `setDeviceInfo()` 的成功回调，不能把该方法返回视为授权完成。
 
@@ -3337,7 +3339,7 @@ healthOperation.start(sample)
 
 | SDK 入参字段 | 类型 | 含义与单位 | 当前示例 |
 |---|---|---|---|
-| `gender` | `int` | SDK 性别编码，例如 `Gender.Female.getValue()`；`0` 男、`1` 女、`2` 未知 | `1` |
+| `gender` | `int` | 设备编码 `0` 男、`1` 女、`2` 未知。SDK 上报时转换为 `1` 男、`2` 女，未知值省略 | `1` |
 | `age` | `int` | 年龄，岁 | `30` |
 | `weight` | `int` | 以 0.1 kg 存储；`700` 表示 70 kg | `700` |
 | `height` | `int` | 身高，cm | `175` |
@@ -3357,7 +3359,7 @@ healthOperation.start(sample)
 | `sleep` | `int` | 当日睡眠总分钟数，不是小时数或秒数 | `sleep`，转为字符串 |
 | `PAI` | `int` | 当日 PAI 数值，使用 `setPAI()` | `pai`，转为字符串 |
 
-SDK 转换时始终加入每行的 `day`、`gender`、`age`、带单位的 `weight`／`height`。`step`、`sleep`、`PAI` 只有大于零才加入；心率、血氧、压力各自的最小／最大／平均值必须全部大于零，才加入该组三值字符串；血压对象非空才加入对应字段。未提供的字段会被省略，不能把这里的行为套用成 OmniAgent 输入序列的补零规则。
+SDK 转换时始终加入每行的 `day`、`age`、带单位的 `weight`／`height`，性别按上表转换。`step`、`sleep`、`PAI` 只有大于零才加入；心率、血氧、压力各自的最小／最大／平均值必须全部大于零，才加入该组三值字符串；血压对象非空才加入对应字段。未提供的字段会被省略，不能把这里的行为套用成 OmniAgent 输入序列的补零规则。
 
 SDK 最终发送结构示意（仅展示一天；完整列表由调用方提供）：
 
@@ -3366,7 +3368,7 @@ SDK 最终发送结构示意（仅展示一天；完整列表由调用方提供�
   "analysisType": 1,
   "data": [{
     "day": "2026-10-14",
-    "gender": 1,
+    "gender": 2,
     "age": 30,
     "weight": "70.0kg",
     "height": "175cm",
@@ -3428,7 +3430,7 @@ Demo 用 Gson 展示这个业务模型时，顶层字段为 `step`、`heartRate`
 |---|---|---|
 | `context` | `Context` | 传 Application Context；SDK 也会保存其 Application Context |
 | `request` | `AiInsightRequest` / `AiBodyStatusRequest` / `AiSleepRequest` | 本次身份与数据快照，字段分别见本节及 §23.6 |
-| `callback` | 对应 Handler 的 `Callback` | `onSuccess(String json)` 返回完整文本；`onFailure(int code, String message)` 返回错误，不是统一 HTTP `code/data` 包装 |
+| `callback` | 对应 Handler 的 `Callback` | `onSuccess(String json)` 返回完整文本；`onFailure(int code, String message, boolean fromAgent)` 返回错误码、文案及来源 |
 | `logger` | `com.huawo.ai.logger.ILog` | 可选的四参数重载，用于记录本次请求日志；三参数重载无需传入 |
 | 方法返回值 | 对应 `AFlash*ReportHandler` | 本次操作对象，用于 `cancel()`；不是报告内容，不能把方法返回当成生成成功 |
 
@@ -3494,7 +3496,7 @@ val insightOperation = AiCenter.getInstance().generateInsightReport(
     com.huawo.ai.handler.model.AiInsightRequest(deviceId, insightJson),
     object : com.huawo.ai.handler.impl.AFlashInsightReportHandler.Callback {
         override fun onSuccess(json: String) { /* 展示返回正文，不重格式化返回的时间文字 */ }
-        override fun onFailure(code: Int, message: String?) { /* 展示 code 与 message */ }
+        override fun onFailure(code: Int, message: String?, fromAgent: Boolean) { /* 见错误处理说明 */ }
     },
 )
 // 只取消本次请求：insightOperation.cancel()。
@@ -3578,7 +3580,7 @@ val bodyOperation = AiCenter.getInstance().generateBodyStatusReport(
     com.huawo.ai.handler.model.AiBodyStatusRequest(deviceId, bodyArrayJson),
     object : com.huawo.ai.handler.impl.AFlashBodyStatusReportHandler.Callback {
         override fun onSuccess(json: String) { /* 展示真实返回 */ }
-        override fun onFailure(code: Int, message: String?) { /* 保留原始错误 */ }
+        override fun onFailure(code: Int, message: String?, fromAgent: Boolean) { /* 见错误处理说明 */ }
     },
 )
 // 只取消本次请求：bodyOperation.cancel()。
@@ -3610,101 +3612,37 @@ HaWoFit 的 `reportField()` 兼容字段大小写，优先匹配其小写键，�
 
 厂商同时给出输入指标的参考分级：压力 `0..29` 放松、`30..59` 正常、`60..79` 中等、`80..100` 偏高；睡眠质量 `>=90` 良好、低于 `90` 可提升。这些是该 AI 服务的分级口径，不是 BLE 指令应答码，也不要求客户端根据它们自行生成服务端的分析正文。
 
-### 23.6 AI 睡眠（日／周／月）
-
-日、周、月都使用 `AiSleepRequest` 和 `generateSleepReport()`，通过 `dimension`（`DAY`／`WEEK`／`MONTH`）选择对应智能体，不是先生成日报再由 App 拼成周报或月报。
+### 23.6 AI 睡眠日报
 
 #### 23.6.1 SDK 参数与实际上传字段
 
-完整构造函数为 `AiSleepRequest(String deviceId, String dimension, String date, String sleep_h, String getUp_h, boolean is24Hour)`。
+使用 `AiSleepRequest(deviceId, "DAY", records, is24Hour)` 调用 `AiCenter.generateSleepReport()`。旧的字符串构造器不包含阶段数据，提交时会被 SDK 拒绝。Demo 入口仅提供日报，传入按起床日期倒序排列的近七晚模拟记录。SDK 将 `records` 序列化为 UTF-8 JSON 数组，`deviceId`、`dimension` 和 `is24Hour` 保留在请求模型中。设备 ID 必须与已初始化的 OmniAgent 身份一致。
 
-| SDK 参数 | 类型 | 用途 / 范围 | 是否进入业务 JSON |
-|---|---|---|---|
-| `deviceId` | `String` | 非空，必须与 OmniAgent 已初始化身份一致 | 否，用于 SDK 身份检查 |
-| `dimension` | `String` | `DAY`／`WEEK`／`MONTH`；区分日／周／月智能体 | 否，用于选择智能体 |
-| `is24Hour` | `boolean` | `true` 使用 24 小时制智能体，`false` 使用 12 小时制智能体 | 否，用于选择智能体 |
-| `date` | `String` | 日日期或倒序日期范围，不能为空 | 是 |
-| `sleep_h` | `String` | 入睡时刻或按日期排列的多日时刻字符串，不能为空 | 是 |
-| `getUp_h` | `String` | 起床时刻或对应多日时刻字符串，不能为空 | 是 |
+- 每条 `DayRecord` 包含起床日期 `date`（`yyyy-MM-dd`）、完整的入睡时间 `sleep_h` 与起床时间 `getUp_h`。
+- `deep_sleep`、`light_sleep`、`rem_sleep`、`awake_minutes` 是分钟数，`awakening_count` 是清醒次数。上传时保持 JSON 数值类型。
+- `stages` 至少包含一项。阶段名为 `deep`、`light`、`rem`、`awake`，各项带完整的 `start` 和 `end` 时间。跨午夜时填写各自实际日期。
 
-四参数简化构造函数默认 `dimension=DAY`、`is24Hour=true`；五参数构造函数包含 `dimension`，默认 `is24Hour=true`。如需 12 小时制，使用六参数构造明确传 `false`，不能只在时间文字后加 AM／PM 而仍选择 24 小时制智能体。
+#### 23.6.2 调用示例
 
-SDK 实际发送给 Agent 的 `data` 是 UTF-8 JSON 数组文本，每次只含一个周期对象：`[{"date":"...","sleep_h":"...","getUp_h":"..."}]`。不要把完整 Java 请求模型再序列化一次发给厂商；`dimension`、`deviceId`、`is24Hour`、App 的 `hourFormat`／时区／数据库键均不是这个业务对象的字段。
-
-- `deviceId` 必须与 OmniAgent 已初始化身份一致。
-- 日日期为 `yyyy/MM/dd`；周／月为“最新日期-最早日期”，数据槽位同样按日期倒序。
-- `sleep_h` 与 `getUp_h` 是位置及数量一一对应的逗号分隔字符串，缺失日填 `0`。
-- `is24Hour=true` 对应 `HH:mm:ss`；`false` 对应 `hh:mm:ss AM/PM`。这是生成时冻结的格式及智能体选择参数，不在 App 显示阶段重解释服务器返回的时间字符串。
-- 当前 Demo 固定使用 24 小时制、日 1 个／周 7 个／月 30 个槽位，入睡 `23:00:00`、起床 `07:00:00`。月是最近 30 天的演示范围，不宣称是自然月或 SDK 自动补齐天数。
-
-厂商文档定义月报告使用自然月数据，例如 `2026/09/30-2026/09/01`；自然月应按实际日期数量构造槽位，不能把固定 30 项套到所有月份。当前 Demo 的滚动 30 天只是模拟入参示例，本次没有修改这段业务代码。SDK 只检查两个时间序列的数量相同，不检查它们是否覆盖 `date` 的每一天，也不替 App 决定自然周、自然月或跨夜归属。
-
-#### 23.6.2 12／24 小时制输入格式
-
-| 字段 | 24 小时制 | 12 小时制 | 单位及说明 |
-|---|---|---|---|
-| `date` | `2026/10/14` 或 `2026/10/14-2026/10/08` | 同 24 小时制 | 日期；时间制不改变日期格式和倒序规则 |
-| `sleep_h` | `23:00:00` | `11:00:00 PM` | 入睡时刻，多日用英文逗号分隔 |
-| `getUp_h` | `07:00:00` | `07:00:00 AM` | 起床时刻，位置与入睡序列一一对应 |
-
-Java／Kotlin 时间格式使用：日期 `yyyy/MM/dd`，24 小时制 `HH:mm:ss`，12 小时制 `hh:mm:ss a`（配合 `Locale.US` 固定英文 AM／PM）。厂商表格中的 `mm` 为文字格式说明；在 `SimpleDateFormat` 中月份必须大写 `MM`，分钟才使用小写 `mm`。
-
-24 小时制日输入示例：
-
-```json
-[{
-  "date": "2026/10/14",
-  "sleep_h": "23:00:00",
-  "getUp_h": "07:00:00"
-}]
-```
-
-相同睡眠的 12 小时制日输入示例（SDK 构造时还需 `is24Hour=false`）：
-
-```json
-[{
-  "date": "2026/10/14",
-  "sleep_h": "11:00:00 PM",
-  "getUp_h": "07:00:00 AM"
-}]
-```
-
-周输入保留七个日期槽位，缺失时入睡和起床两个序列的同一位置都填 `0`，不缩短序列。起床时刻早于入睡时刻可以表示跨午夜，不能简单认为数据顺序错误；具体日期归属由 App 在调用前整理。
+Demo 使用 24 小时制（`yyyy-MM-dd HH:mm:ss`）。如需 12 小时制，可用 `yyyy-MM-dd hh:mm:ss a` 整理时间并将 `is24Hour` 传为 `false`。当前 SDK 使用固定睡眠智能体。
 
 ```kotlin
-import com.huawo.ai.handler.model.AiSleepRequest
-
-// 同一次生成冻结日期基准，避免跨零点导致范围与槽位错位。
-val today = java.util.Calendar.getInstance()
-val format = java.text.SimpleDateFormat("yyyy/MM/dd", java.util.Locale.US)
-fun sampleSleep(dimension: String, days: Int): AiSleepRequest {
-    val oldest = (today.clone() as java.util.Calendar).apply {
-        add(java.util.Calendar.DAY_OF_YEAR, -(days - 1))
-    }
-    val date = if (days == 1) format.format(today.time)
-        else "${format.format(today.time)}-${format.format(oldest.time)}"
-    return AiSleepRequest(deviceId, dimension, date,
-        List(days) { "23:00:00" }.joinToString(","),
-        List(days) { "07:00:00" }.joinToString(","), true)
-}
-val dayRequest = sampleSleep("DAY", 1)
-val weekRequest = sampleSleep("WEEK", 7)
-val monthRequest = sampleSleep("MONTH", 30)
-
-// 本次只提交所点击维度的一个请求；以下以周为例。
-val sleepOperation = AiCenter.getInstance().generateSleepReport(
-    context.applicationContext, weekRequest,
+val operation = AiCenter.getInstance().generateSleepReport(
+    context.applicationContext,
+    AiSleepRequest(deviceId, "DAY", records, true),
     object : com.huawo.ai.handler.impl.AFlashSleepReportHandler.Callback {
-        override fun onSuccess(json: String) { /* 展示真实返回正文 */ }
-        override fun onFailure(code: Int, message: String?) { /* 展示错误码及说明 */ }
+        override fun onSuccess(json: String) { /* 展示实际报告 */ }
+        override fun onFailure(code: Int, message: String?, fromAgent: Boolean) {
+            /* 保留错误码并按下文规则展示文案 */
+        }
     },
 )
-// 只取消本次请求：sleepOperation.cancel()。
+// 页面退出时可调用 operation.cancel()。
 ```
 
 #### 23.6.3 返回字段与时间展示
 
-日、周、月报告使用相同的七个返回字段；不同维度改变分析周期，不改变 JSON 顶层结构。以下两份回包为自拟格式示例：
+以下为日报返回字段的格式示例，实际正文以服务回包为准。
 
 ```json
 {
@@ -3763,13 +3701,15 @@ SDK 回调线程不能默认当成 UI 线程。页面对初始化和生成分别
 
 SDK 的洞察／身体状态／睡眠 Handler 等待上限当前为 90 秒，运动健康分析 Handler 为 70 秒；Demo 另有初始化 30 秒和一次生成流程 120 秒上限，两层超时不能混为协议常量。鉴权失败、未初始化、设备身份变化、空输入、空返回和网络异常都要展示可定位信息，不能伪造成功报告。`OMNI_AGENT_NOT_INITIALIZED` 表示没有匹配的初始化状态，不表示 BLE 未连接。
 
+洞察、身体状态和睡眠通过 `onFailure(code, message, fromAgent)` 区分错误来源。Demo 对 `fromAgent=true` 使用 `DefaultOmniAgentErrorMessageProvider`，按 App 当前语言展示，同时保留原始错误码。`AiCenter.getOmniAgentErrorMessageForCode()` 优先使用 `setOmniAgentErrorMessageProvider()` 提供的非空文案，未设置或返回空文案时使用 SDK 内置资源。当前语音播报使用旧 AFlash TTS 链路，仍由原错误处理流程提供文案。
+
 厂商对睡眠、运动洞察、身体状态说明了每天一次生成、同一天再次点击返回第一次报告的规则。Demo 没有另加本地次数拦截或缓存，不意味着多次提交或修改输入一定会重新生成；具体计数及缓存口径以服务配置为准，不能把同日重复返回视为 SDK 忽略了新字段。
 
 厂商文档有“无数据时返回 0”的说明。请求中的缺失槽位 `"0"`、完整身体状态对象中的 `Rating=0`、兼容洞察分类 `remind=0` 和整份返回只有 `0` 是不同情况。如果实际收到 `0`／`"0"`，它不符合上述报告对象结构，App 应显示无有效报告或解析失败，不能为它补造标题、正文或正常等级。SDK 的 `onSuccess(String)` 只说明已取得文本，业务对象仍需 App 校验。
 
 三个 OmniAgent Handler 的 `cancel()` 会清理本次回调，不再交付业务结果。运动健康 Handler 在尚未完成时取消，会尝试以 `ErrorCode.CANCELED` 通知本次 `onResult` 后清理；Demo 已取消的协程会忽略这次通知。成功、失败和取消都不能被重复处理或覆盖已经切换的页面。
 
-当前 Demo 展示模拟入参与实际 SDK 结果，原始错误码／消息保留；不实现生产 App 的每日生成次数限制、数据库缓存、云端历史记录、自动补齐真实健康数据或医疗判断。本文示例是 SDK 调用说明，不把代码编译成功等同于真实渠道鉴权、设备能力或报告生成已验证。
+当前 Demo 展示模拟入参与实际 SDK 结果，保留原始错误码，Agent 错误使用 SDK 默认展示文案，其他错误沿用回调文案；不实现生产 App 的每日生成次数限制、数据库缓存、云端历史记录、自动补齐真实健康数据或医疗判断。本文示例是 SDK 调用说明，不把代码编译成功等同于真实渠道鉴权、设备能力或报告生成已验证。
 
 ---
 

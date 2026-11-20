@@ -42,8 +42,6 @@ class AiAnalysisFragment : BaseFeatureFragment() {
             AiAnalysisViewModel.Report.INSIGHT -> R.string.ai_analysis_insight
             AiAnalysisViewModel.Report.BODY -> R.string.ai_analysis_body
             AiAnalysisViewModel.Report.DAY -> R.string.ai_analysis_sleep_day
-            AiAnalysisViewModel.Report.WEEK -> R.string.ai_analysis_sleep_week
-            AiAnalysisViewModel.Report.MONTH -> R.string.ai_analysis_sleep_month
         }
     override fun uiStateFlow() = viewModel.uiState
 

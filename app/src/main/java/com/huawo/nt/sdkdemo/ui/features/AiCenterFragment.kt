@@ -32,8 +32,6 @@ class AiCenterFragment : Fragment() {
         binding.btnInsight.setOnClickListener { openReport(AiAnalysisViewModel.Report.INSIGHT) }
         binding.btnBody.setOnClickListener { openReport(AiAnalysisViewModel.Report.BODY) }
         binding.btnSleepDay.setOnClickListener { openReport(AiAnalysisViewModel.Report.DAY) }
-        binding.btnSleepWeek.setOnClickListener { openReport(AiAnalysisViewModel.Report.WEEK) }
-        binding.btnSleepMonth.setOnClickListener { openReport(AiAnalysisViewModel.Report.MONTH) }
     }
 
     private fun openReport(report: AiAnalysisViewModel.Report) {

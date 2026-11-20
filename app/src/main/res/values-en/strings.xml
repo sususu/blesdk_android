@@ -363,10 +363,8 @@
     <string name="ai_menu_insight">AI insight</string>
     <string name="ai_menu_body">Body status</string>
     <string name="ai_menu_sleep_day">AI sleep · day</string>
-    <string name="ai_menu_sleep_week">AI sleep · week</string>
-    <string name="ai_menu_sleep_month">AI sleep · month</string>
     <string name="ai_analysis_title">AI analysis</string>
-    <string name="ai_analysis_hint">Fixed sample health inputs, real AI SDK requests. DeviceId defaults to the connected device MAC, lowercase without separators; channel ID and AppKey use the HaWoFit NoScreen defaults. OmniAgent initializes on page entry, then enables the corresponding insight, body status or sleep request button. Reinitialize after editing configuration or to retry a failure. Health analysis retains its existing AFlash initialization on click. Sleep uses 24-hour time and a rolling 7/30-day range. Results are displayed only, not saved or sent to the watch.</string>
+    <string name="ai_analysis_hint">Fixed sample health inputs, real AI SDK requests. DeviceId defaults to the connected device MAC, lowercase without separators; channel ID and AppKey use the HaWoFit NoScreen defaults. OmniAgent initializes on page entry, then enables the corresponding insight, body status or sleep request button. Reinitialize after editing configuration or to retry a failure. Health analysis retains its existing AFlash initialization on click. The daily sleep sample uses 24-hour timestamps and includes stage details for seven nights. Results are displayed only, not saved or sent to the watch.</string>
     <string name="ai_analysis_device_id">AI DeviceId</string>
     <string name="ai_analysis_channel_id">OmniAgent channel ID</string>
     <string name="ai_analysis_app_key">OmniAgent AppKey</string>
@@ -378,8 +376,6 @@
     <string name="ai_analysis_insight">AI insight (sample data)</string>
     <string name="ai_analysis_body">Body status (sample data)</string>
     <string name="ai_analysis_sleep_day">AI sleep · day (sample data)</string>
-    <string name="ai_analysis_sleep_week">AI sleep · week (sample data)</string>
-    <string name="ai_analysis_sleep_month">AI sleep · month (sample data)</string>
     <string name="ai_analysis_running">Initializing / requesting AI: %1$s…</string>
     <string name="ai_analysis_need_id">Connect a device to obtain its MAC, or enter DeviceId manually.</string>
     <string name="ai_analysis_need_channel">Enter the OmniAgent channel ID and AppKey.</string>

@@ -52,7 +52,7 @@ It covers the full product flow used in production apps:
 | Automatic monitoring | Read / set heart-rate, SpO2, stress, skin-temperature and respiratory-rate monitoring |
 | Manual measurement (JieLi) | Start heart rate, SpO2, stress, HRV, respiratory rate or skin temperature; stop / retry stop with device callbacks |
 | Reminder listener (JieLi) | Independent reminder / workout-recognition start / stop subscriptions; display event source, category / payload and phone receive time |
-| AI analysis | Exercise / health analysis, insight, body status and sleep day / week / month reports with fixed sample inputs and real SDK requests |
+| AI analysis | Exercise / health analysis, insight, body status and daily sleep reports with fixed sample inputs and real SDK requests |
 | Notifications | Social switches, SMS push, call hang-up, contacts |
 | Music push | Local music pick → SPP or Sifli channel |
 | Album push | Photo pick → ezip/bin → SPP or Sifli channel |
@@ -259,7 +259,7 @@ Registration only subscribes to future events; it does not enable a device remin
 
 ### AI Analysis
 
-Open **AI** from Home. Its card-based menu provides **Usage guide**, **AI DEMO**, then an **AI analysis** group with exercise / health analysis, insight, body status and sleep day / week / month entries. Buttons use three columns and fixed-size wrapping labels. The guide retains all existing integration instructions in cards. AI DEMO uses a standalone card layout for device information, recording / platform selectors, geometry, actions, image previews and collapsible logs; it reuses the existing watchface / recording logic without changing the embedded watchface tab layout. Each analysis entry opens its own selected-report page with status, parameters, actions and results cards, retaining the existing instructions, editable configuration, matching request button, inputs, results and errors. Health inputs remain fixed samples, and requests still use the real cloud SDK.
+Open **AI** from Home. Its card-based menu provides **Usage guide**, **AI DEMO**, then an **AI analysis** group with exercise / health analysis, insight, body status and daily sleep entries. Buttons use three columns and fixed-size wrapping labels. The guide retains all existing integration instructions in cards. AI DEMO uses a standalone card layout for device information, recording / platform selectors, geometry, actions, image previews and collapsible logs; it reuses the existing watchface / recording logic without changing the embedded watchface tab layout. Each analysis entry opens its own selected-report page with status, parameters, actions and results cards, retaining the existing instructions, editable configuration, matching request button, inputs, results and errors. Health inputs remain fixed samples, and requests still use the real cloud SDK.
 
 - DeviceId defaults to the currently connected MAC in lowercase without separators; DeviceId, channel ID and AppKey remain editable.
 - The AI menu only navigates; OmniAgent initialization still starts when an analysis feature page opens. Insight, body status and sleep request buttons become available after successful initialization. Their existing busy / readiness collector continues to own button availability; the shared card renderer must not re-enable an unauthorized report. Editing the configuration invalidates readiness; use **Reinitialize / retry** before requesting the selected report again.
