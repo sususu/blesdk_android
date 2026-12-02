@@ -1964,6 +1964,37 @@ WL 在线表盘 / WL 自定义表盘共用 WL 传输通道，已有传输进行�
 
 
 
+#### 杰理背景编号
+
+当前 Demo 随附的 `BluetoothSDK-2.5.4.129.aar` 已包含 `WlCustomWatchfaceCallback`。示例在安装成功后显示本次背景编号。设备需要使用支持 `JL_N` 命名的配套固件。
+
+- 继续按 `pw`、背景 1、背景 2…的顺序传入资源，`bgCount` 不包含 `pw`。SDK 统一改写背景的发送名，不修改手机上的文件名。
+- SDK 每次安装都按本批背景顺序从 `JL_1` 开始命名，不记录或累加历史编号。`pw` 不占号，接入方不用取号，单批最多 99 张背景。例如连续安装两张和一张背景，分别使用 `pw、JL_1、JL_2` 和 `pw、JL_1`。
+- 如需本地回显，用下列回调替换原示例的 `WlMediaTransferCallback`。名称列表按输入背景顺序排列，不包含 `pw`，且在发送前于调用线程返回。收到 `onSuccess()` 才表示 `A9` 确认成功，此时再保存名称与各自图片的映射。
+
+```java
+import com.huawo.sdk.bluetoothsdk.wl.watch.WlCustomWatchfaceCallback;
+
+BluetoothSDK.installWlCustomWatchfaceV5(files, config, new WlCustomWatchfaceCallback() {
+    private List<String> backgroundNames;
+
+    @Override public void onBackgroundNamesPrepared(List<String> names) {
+        backgroundNames = names;
+    }
+    @Override public void onReady() { }
+    @Override public void onProgress(float progress) { }
+    @Override public void onSuccess() {
+        // backgroundNames.get(i) 对应本次输入的第 i 张背景（从 0 开始）。
+        // 使用接入方自己的数据库，按顺序保存各名称及对应的预览。
+    }
+    @Override public void onFail(int code, String message) {
+        // 不把本次名称标为已安装。
+    }
+});
+```
+
+固件查询当前表盘返回 `JL_N` 后，APP 用完整名称查找自己的预览记录。旧回调仍可安装，但不会收到名称列表。
+
 思澈 QJS 推送：
 
 ```java
@@ -3198,7 +3229,7 @@ private void syncEnvironmentAndEndBind() {
 
 当前 Demo 的本地交付版本为 `BluetoothSDK-2.5.4.129.aar` 和 `ai-1.5.1.30.aar`。AI 包是独立扩展，并非 BluetoothSDK 内置能力；本地 AAR 不携带 Maven 的传递依赖描述，不能只复制一个 `ai-*.aar` 就认为集成完成。
 
-两个 AAR 由 `bluesdk_noscreen` 的 `c4ca8fce` 构建，文件名中的版本号沿用 SDK 模块配置。
+两个 AAR 由 `bluesdk_noscreen` 的 `6789a6a1` 构建，文件名中的版本号沿用 SDK 模块配置。
 
 当前 Demo 的配套厂商包包括 `QW_release_V4.7.2.aar`（AFlash）、`qjs-watchface-15.0.16.aar`、`BmpConvert_V1.6.0_10608_qiwo.aar`、`jl_pack_resource_V1.0.0_10_qiwo.aar`，以及所需 `sifliezipsdk`／`siflicore`／`sifliwatchfacesdk`。这是 Demo 完整运行时清单中的 AI 相关部分，不声明为任意产品都可裁剪的最小依赖；`AiCenter` 共用表盘等类型，裁剪需核对厂商交付要求。
 
