@@ -120,7 +120,7 @@ class JLCustomWatchfaceFragment : Fragment() {
             .show()
     }
 
-    /** Keeps the sample preview aligned with the V10 fields without changing the OTA payload. */
+    /** Keeps the sample preview aligned with the V5 fields without changing the OTA payload. */
     private fun setupPreviewListeners() {
         val watcher = object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -335,7 +335,7 @@ class JLCustomWatchfaceFragment : Fragment() {
                 }
                 Log.i(TAG, "install start files=${pack.files.size} elements=${pack.config.elementCount}")
                 // Do not report success after media upload alone: SDK success follows the A9 ACK.
-                BluetoothSDK.installWlCustomWatchfaceV10(pack.files, pack.config, object : WlMediaTransferCallback {
+                BluetoothSDK.installWlCustomWatchfaceV5(pack.files, pack.config, object : WlMediaTransferCallback {
                     override fun onReady() {
                         mainHandler.post { showStatus(getString(R.string.owf_installing)) }
                     }

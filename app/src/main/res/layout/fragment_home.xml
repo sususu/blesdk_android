@@ -254,15 +254,15 @@
                             android:id="@+id/btn_event_reminder"
                             style="@style/Widget.SDKDemo.Home.Tile"
                             android:text="@string/feature_event_reminder" />
-                        <Space
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_marginEnd="8dp"
-                            android:layout_weight="1" />
-                        <Space
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_heartbeat"
+                            style="@style/Widget.SDKDemo.Home.Tile"
+                            android:text="@string/feature_heartbeat" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_weather_switch"
+                            style="@style/Widget.SDKDemo.Home.Tile"
+                            android:layout_marginEnd="0dp"
+                            android:text="@string/feature_weather_switch" />
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>

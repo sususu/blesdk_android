@@ -303,6 +303,35 @@
     <string name="workout_recognition_switch_off">关闭运动自识别</string>
     <string name="workout_recognition_switch_value">设备运动自识别开关（读取结果）：%1$s（enabled=%2$s）</string>
     <string name="workout_recognition_switch_set_ok">设备运动自识别设置已确认：%1$s（enabled=%2$s，未回读）</string>
+    <string name="feature_heartbeat">心跳包</string>
+    <string name="heartbeat_card_listen">监听</string>
+    <string name="heartbeat_card_interval">周期</string>
+    <string name="heartbeat_listen_start">开始监听</string>
+    <string name="heartbeat_listen_stop">停止监听</string>
+    <string name="heartbeat_interval_1">1 分钟</string>
+    <string name="heartbeat_interval_5">5 分钟</string>
+    <string name="heartbeat_interval_off">关闭</string>
+    <string name="heartbeat_minutes">%1$d 分钟</string>
+    <string name="heartbeat_ready">先开始监听，再设置周期。0 表示关闭。时间戳是手机收到包的时间。</string>
+    <string name="heartbeat_listening">心跳监听：监听中</string>
+    <string name="heartbeat_stopped">心跳监听：已停止</string>
+    <string name="heartbeat_interval_unset">周期：本页尚未设置</string>
+    <string name="heartbeat_interval_value">周期：%1$s</string>
+    <string name="heartbeat_status">%1$s\n%2$s</string>
+    <string name="heartbeat_setting">正在设置心跳周期：%1$s…</string>
+    <string name="heartbeat_set_failed">设置周期 %1$s 失败：%2$s</string>
+    <string name="heartbeat_failed">%1$s 失败：%2$s</string>
+    <string name="heartbeat_unknown_mac">未知</string>
+    <string name="heartbeat_event">来源：设备心跳包（0xD8 / 0x15）\nMAC：%1$s\n接收时间：%2$s（%3$d ms）</string>
+    <string name="feature_weather_switch">天气开关</string>
+    <string name="weather_switch_ready">读取或设置设备天气功能开关（0x22 / 0x02）。</string>
+    <string name="weather_switch_get">读取天气开关</string>
+    <string name="weather_switch_on">开启天气</string>
+    <string name="weather_switch_off">关闭天气</string>
+    <string name="weather_switch_reading">正在读取天气开关…</string>
+    <string name="weather_switch_setting">正在设置天气开关…</string>
+    <string name="weather_switch_value">天气功能开关（读取结果）：%1$s</string>
+    <string name="weather_switch_set_ok">天气功能开关设置已确认：%1$s（未回读）</string>
     <string name="auto_monitoring_heart">心率</string>
     <string name="auto_monitoring_spo2">血氧</string>
     <string name="auto_monitoring_stress">压力</string>

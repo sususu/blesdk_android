@@ -19,6 +19,7 @@ import com.huawo.nt.sdkdemo.ui.features.ElectronicCardListViewModel
 import com.huawo.nt.sdkdemo.ui.features.EventReminderEditViewModel
 import com.huawo.nt.sdkdemo.ui.features.EventReminderListViewModel
 import com.huawo.nt.sdkdemo.ui.features.GoalsViewModel
+import com.huawo.nt.sdkdemo.ui.features.HeartbeatViewModel
 import com.huawo.nt.sdkdemo.ui.features.LiftWristAwakenViewModel
 import com.huawo.nt.sdkdemo.ui.features.JLOtaUpgradeViewModel
 import com.huawo.nt.sdkdemo.ui.features.ManualMeasurementViewModel
@@ -26,6 +27,7 @@ import com.huawo.nt.sdkdemo.ui.features.MusicTransferViewModel
 import com.huawo.nt.sdkdemo.ui.features.NotifyViewModel
 import com.huawo.nt.sdkdemo.ui.features.OtaUpgradeViewModel
 import com.huawo.nt.sdkdemo.ui.features.ReminderListenerViewModel
+import com.huawo.nt.sdkdemo.ui.features.WeatherFeatureSwitchViewModel
 import com.huawo.nt.sdkdemo.ui.features.offlinemap.OfflineMapDownloadViewModel
 import com.huawo.nt.sdkdemo.ui.main.HomeViewModel
 import com.huawo.nt.sdkdemo.ui.scan.ScanViewModel
@@ -67,6 +69,10 @@ class ViewModelFactory(
                 LiftWristAwakenViewModel(application, repository) as T
             modelClass.isAssignableFrom(ReminderListenerViewModel::class.java) ->
                 ReminderListenerViewModel(application, repository) as T
+            modelClass.isAssignableFrom(HeartbeatViewModel::class.java) ->
+                HeartbeatViewModel(application, repository) as T
+            modelClass.isAssignableFrom(WeatherFeatureSwitchViewModel::class.java) ->
+                WeatherFeatureSwitchViewModel(application, repository) as T
             modelClass.isAssignableFrom(ManualMeasurementViewModel::class.java) ->
                 ManualMeasurementViewModel(application, repository) as T
             modelClass.isAssignableFrom(NotifyViewModel::class.java) ->

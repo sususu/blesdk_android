@@ -303,6 +303,35 @@
     <string name="workout_recognition_switch_off">Disable workout auto-detection</string>
     <string name="workout_recognition_switch_value">Device workout auto-detection switch (read): %1$s (enabled=%2$s)</string>
     <string name="workout_recognition_switch_set_ok">Device workout auto-detection setting acknowledged: %1$s (enabled=%2$s; not read back)</string>
+    <string name="feature_heartbeat">Heartbeat</string>
+    <string name="heartbeat_card_listen">Listen</string>
+    <string name="heartbeat_card_interval">Interval</string>
+    <string name="heartbeat_listen_start">Start listening</string>
+    <string name="heartbeat_listen_stop">Stop listening</string>
+    <string name="heartbeat_interval_1">1 minute</string>
+    <string name="heartbeat_interval_5">5 minutes</string>
+    <string name="heartbeat_interval_off">Off</string>
+    <string name="heartbeat_minutes">%1$d min</string>
+    <string name="heartbeat_ready">Start listening, then set the interval. 0 turns the heartbeat off. The timestamp is the phone receive time.</string>
+    <string name="heartbeat_listening">Heartbeat listener: listening</string>
+    <string name="heartbeat_stopped">Heartbeat listener: stopped</string>
+    <string name="heartbeat_interval_unset">Interval: not set on this page</string>
+    <string name="heartbeat_interval_value">Interval: %1$s</string>
+    <string name="heartbeat_status">%1$s\n%2$s</string>
+    <string name="heartbeat_setting">Setting heartbeat interval: %1$s…</string>
+    <string name="heartbeat_set_failed">Set interval %1$s failed: %2$s</string>
+    <string name="heartbeat_failed">%1$s failed: %2$s</string>
+    <string name="heartbeat_unknown_mac">Unknown</string>
+    <string name="heartbeat_event">Source: device heartbeat (0xD8 / 0x15)\nMAC: %1$s\nReceived: %2$s (%3$d ms)</string>
+    <string name="feature_weather_switch">Weather switch</string>
+    <string name="weather_switch_ready">Read or set the device weather feature switch (0x22 / 0x02).</string>
+    <string name="weather_switch_get">Read weather switch</string>
+    <string name="weather_switch_on">Turn weather on</string>
+    <string name="weather_switch_off">Turn weather off</string>
+    <string name="weather_switch_reading">Reading weather switch…</string>
+    <string name="weather_switch_setting">Setting weather switch…</string>
+    <string name="weather_switch_value">Weather feature switch (read): %1$s</string>
+    <string name="weather_switch_set_ok">Weather feature switch acknowledged: %1$s (not read back)</string>
     <string name="auto_monitoring_heart">Heart rate</string>
     <string name="auto_monitoring_spo2">Blood oxygen</string>
     <string name="auto_monitoring_stress">Stress</string>

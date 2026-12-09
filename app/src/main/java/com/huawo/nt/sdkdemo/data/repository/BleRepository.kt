@@ -59,6 +59,7 @@ import com.huawo.sdk.bluetoothsdk.interfaces.callback.IntArrayCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.IntValueWithTimeCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.MonitorStateChangedCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.NotProperlyWornCallback
+import com.huawo.sdk.bluetoothsdk.interfaces.callback.ProbeCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.ReminderNotifyCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.RemindersCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.WorkoutTypeRecognitionCallback
@@ -960,6 +961,33 @@ class BleRepository(private val application: Application) {
 
     fun removeWorkoutTypeRecognitionCallback(callback: WorkoutTypeRecognitionCallback) =
         BluetoothSDK.removeWorkoutTypeRecognitionCallback(callback)
+
+    /** 只订阅设备心跳包（0xD8 / 0x15），注册本身不修改心跳周期。 */
+    fun addProbeListener(callback: ProbeCallback) = BluetoothSDK.addProbeListener(callback)
+
+    /** 只移除本页注册的心跳监听，不清空其他模块的订阅。 */
+    fun removeProbeListener(callback: ProbeCallback) = BluetoothSDK.removeProbeListener(callback)
+
+    /**
+     * 设置心跳周期。单位分钟，0 表示关闭。
+     * 协议为通用设置 0x63 / 0x71 / 0x16，内容 4 字节。
+     */
+    suspend fun setProbeInterval(minutes: Int) {
+        require(minutes >= 0) { "Invalid probe interval=$minutes" }
+        awaitVoid("setProbeInterval failed minutes=$minutes") {
+            BluetoothSDK.setProbeInterval(minutes, it)
+        }
+    }
+
+    /** 天气功能开关 0x22 / 0x02。读取返回设备当前值。 */
+    suspend fun getWeatherFeatureSwitch(): Boolean =
+        awaitBoolValue("getWeatherFeatureSwitch failed") { BluetoothSDK.getWeatherFeatureSwitch(it) }
+
+    /** 设置天气功能开关。true 为开，false 为关。成功只表示设备应答。 */
+    suspend fun setWeatherFeatureSwitch(on: Boolean) =
+        awaitVoid("setWeatherFeatureSwitch failed on=$on") {
+            BluetoothSDK.setWeatherFeatureSwitch(on, it)
+        }
 
     /** Device setting only; reading or writing it does not register a recognition listener. */
     suspend fun getAutoDetectWorkoutsSwitch(): Boolean =

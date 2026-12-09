@@ -29,6 +29,7 @@ import com.huawo.nt.sdkdemo.ui.features.AutoMonitoringFragment
 import com.huawo.nt.sdkdemo.ui.features.ElectronicCardListFragment
 import com.huawo.nt.sdkdemo.ui.features.EventReminderListFragment
 import com.huawo.nt.sdkdemo.ui.features.GoalsFragment
+import com.huawo.nt.sdkdemo.ui.features.HeartbeatFragment
 import com.huawo.nt.sdkdemo.ui.features.JLOtaUpgradeFragment
 import com.huawo.nt.sdkdemo.ui.features.LiftWristAwakenFragment
 import com.huawo.nt.sdkdemo.ui.features.ManualMeasurementFragment
@@ -36,6 +37,7 @@ import com.huawo.nt.sdkdemo.ui.features.MusicTransferFragment
 import com.huawo.nt.sdkdemo.ui.features.NotifyFragment
 import com.huawo.nt.sdkdemo.ui.features.OtaUpgradeFragment
 import com.huawo.nt.sdkdemo.ui.features.ReminderListenerFragment
+import com.huawo.nt.sdkdemo.ui.features.WeatherFeatureSwitchFragment
 import com.huawo.nt.sdkdemo.ui.features.offlinemap.OfflineMapDownloadFragment
 import com.huawo.nt.sdkdemo.ui.scan.ScanConnectFragment
 import com.huawo.nt.sdkdemo.ui.unbind.UnbindFlowDialogFragment
@@ -133,6 +135,12 @@ class HomeFragment : Fragment() {
         }
         binding.btnEventReminder.setOnClickListener {
             if (viewModel.prepareFeature()) openFeature(EventReminderListFragment())
+        }
+        binding.btnHeartbeat.setOnClickListener {
+            if (viewModel.prepareFeature()) openFeature(HeartbeatFragment())
+        }
+        binding.btnWeatherSwitch.setOnClickListener {
+            if (viewModel.prepareFeature()) openFeature(WeatherFeatureSwitchFragment())
         }
         binding.btnManualMeasureJl.setOnClickListener {
             if (viewModel.prepareFeature()) openFeature(ManualMeasurementFragment())
@@ -283,6 +291,8 @@ class HomeFragment : Fragment() {
         binding.btnElectronicCard.isEnabled = canFeature
         binding.btnLiftWrist.isEnabled = canFeature
         binding.btnEventReminder.isEnabled = canFeature
+        binding.btnHeartbeat.isEnabled = canFeature
+        binding.btnWeatherSwitch.isEnabled = canFeature
         binding.btnManualMeasureJl.isEnabled = canFeature
         binding.btnNotify.isEnabled = canFeature
         binding.btnMusic.isEnabled = canFeature

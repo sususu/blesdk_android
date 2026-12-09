@@ -1,6 +1,6 @@
 # BluetoothSDK 使用文档
 
-**BluetoothSDK 版本**：2.5.4.129（当前 Demo 本地 AAR）
+**BluetoothSDK 版本**：2.5.4.130（当前 Demo 本地 AAR）
 
 **AI 扩展版本**：1.5.1.29（可选，见 §23）
 
@@ -80,7 +80,7 @@ dependencyResolutionManagement {
 }
 ```
 
-> 账号为厂商只读账号；坐标与版本号以交付清单为准。文中 Maven 的 `2.5.4.126` 为历史坐标示例，不代表具备本文新增接口；使用无屏新增接口时需厂商交付的对应版本。当前 Demo 本地包为 `2.5.4.129`，不据此承诺该版本已发布到 Maven。
+> 账号为厂商只读账号；坐标与版本号以交付清单为准。文中 Maven 的 `2.5.4.126` 为历史坐标示例，不代表具备本文新增接口；使用无屏新增接口时需厂商交付的对应版本。当前 Demo 本地包为 `2.5.4.130`，不据此承诺该版本已发布到 Maven。
 
 #### 模块 `build.gradle` 依赖示例（Maven 方式）
 
@@ -137,7 +137,7 @@ dependencies {
 YourApp/
   app/
     libs/
-      BluetoothSDK-2.5.4.129.aar
+      BluetoothSDK-2.5.4.130.aar
       qjs-watchface-15.0.16.aar          # 思澈表盘/音乐推送需要时
       SifliDFU-1.1.99.aar                # 思澈固件 OTA 需要时（文件名以交付为准）
       sifliezipsdk-2.3.9.aar             # 同上，按需
@@ -153,7 +153,7 @@ repositories {
 }
 
 dependencies {
-    implementation files('libs/BluetoothSDK-2.5.4.129.aar')
+    implementation files('libs/BluetoothSDK-2.5.4.130.aar')
 
     implementation 'androidx.appcompat:appcompat:1.7.1'
     implementation 'androidx.lifecycle:lifecycle-process:2.9.2'
@@ -173,7 +173,7 @@ Kotlin DSL 本地示例：
 
 ```kotlin
 dependencies {
-    implementation(files("libs/BluetoothSDK-2.5.4.129.aar"))
+    implementation(files("libs/BluetoothSDK-2.5.4.130.aar"))
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.lifecycle:lifecycle-process:2.9.2")
     implementation("com.google.android.material:material:1.12.0")
@@ -326,7 +326,7 @@ public class MyApp extends Application {
 查询版本：
 
 ```java
-String ver = BluetoothSDK.getVersion(); // 当前 Demo 如 "2.5.4.129"
+String ver = BluetoothSDK.getVersion(); // 当前 Demo 如 "2.5.4.130"
 ```
 
 ### 3.2 最小闭环流程
@@ -1772,7 +1772,7 @@ BluetoothSDK.setAutoDetectWorkoutsSwitch(false, boolCallback);
 
 “闹钟与提醒（杰里）”页面统一持有一个 `JLAlarmsViewModel`，15 个 SDK 操作按钮共用忙碌状态，同时只处理一个操作，不再拆分三个设置详情页。页面采用状态、功能操作、执行结果的卡片布局；共享 ID 说明保留在操作卡片内，原有设置分组与按钮不变，按钮每行三项，删除文字标红，长文字保持字号换行。读取结果／设置确认直接显示在本页结果区，不混入提醒监听页面的事件列表或订阅状态。请求使用自身 Job 和版本控制；离开页面／ViewModel 清理时取消自身等待并忽略迟到结果，旧请求不能覆盖新操作的忙碌状态。取消等待不撤销 SDK 已排队或发送的命令，不发送自动关闭或回滚。
 
-当前 Demo 的 `BluetoothSDK-2.5.4.129.aar` 按当前源码重新打包，包含本节接口，缺少 `0x15` 时保留默认 `false`；同版本号不代表同一产物，更新交付包时应核对 API 和 SHA-256，不混入重复 AAR。设备默认开关状态、固件支持情况与识别触发条件需通过设备验证，不通过 Demo 平台判断或本地偏好推断。
+当前 Demo 的 `BluetoothSDK-2.5.4.130.aar` 按当前源码重新打包，包含本节接口，缺少 `0x15` 时保留默认 `false`；同版本号不代表同一产物，更新交付包时应核对 API 和 SHA-256，不混入重复 AAR。设备默认开关状态、固件支持情况与识别触发条件需通过设备验证，不通过 Demo 平台判断或本地偏好推断。
 
 ---
 
@@ -1892,11 +1892,11 @@ import com.huawo.sdk.bluetoothsdk.BluetoothSDK;
 import com.huawo.sdk.bluetoothsdk.wl.media.WlMediaTransferCallback;
 import com.huawo.sdk.bluetoothsdk.wl.media.models.MediaFileInfo;
 import com.huawo.sdk.bluetoothsdk.wl.media.utils.MediaPacketBuilder;
-import com.huawo.sdk.bluetoothsdk.wl.models.V10CustomWatchfaceConfig;
+import com.huawo.sdk.bluetoothsdk.wl.models.V5CustomWatchfaceConfig;
 
 List<File> resourceFiles = ...;
 // resourceFiles 示例顺序：pw, bg1, bg2...
-// 这些文件必须是按 WL V10 固件协议转换后的资源文件，不是普通 jpg/png 原图。
+// 这些文件必须是按 WL V5 固件协议转换后的资源文件，不是普通 jpg/png 原图。
 
 List<MediaFileInfo> files = new ArrayList<>();
 for (File file : resourceFiles) {
@@ -1910,24 +1910,24 @@ MediaFileInfo info = MediaFileInfo.fromFile(
     }
             }
 
-V10CustomWatchfaceConfig config = new V10CustomWatchfaceConfig();
+V5CustomWatchfaceConfig config = new V5CustomWatchfaceConfig();
 config.setBgCount(bgCount); // 背景图数量，不包含 pw
-config.setDisplayMode(V10CustomWatchfaceConfig.DISPLAY_MODE_SINGLE);
+config.setDisplayMode(V5CustomWatchfaceConfig.DISPLAY_MODE_SINGLE);
 // 可选：DISPLAY_MODE_SEQUENCE / DISPLAY_MODE_RANDOM
 config.setCoverIndex(0);
-config.setPosition(V10CustomWatchfaceConfig.POSITION_TOP);
-config.setPointerStyle(V10CustomWatchfaceConfig.POINTER_STYLE_NONE);
+config.setPosition(V5CustomWatchfaceConfig.POSITION_TOP);
+config.setPointerStyle(V5CustomWatchfaceConfig.POINTER_STYLE_NONE);
 config.setTextColorRgb(0xFFFFFF);
 
-List<V10CustomWatchfaceConfig.Element> elements = new ArrayList<>();
-elements.add(new V10CustomWatchfaceConfig.Element(
-                     V10CustomWatchfaceConfig.ELEMENT_TIME,
+List<V5CustomWatchfaceConfig.Element> elements = new ArrayList<>();
+elements.add(new V5CustomWatchfaceConfig.Element(
+                     V5CustomWatchfaceConfig.ELEMENT_TIME,
         100,
                      120
 ));
         config.setElements(elements);
 
-BluetoothSDK.installWlCustomWatchfaceV10(files, config, new WlMediaTransferCallback() {
+BluetoothSDK.installWlCustomWatchfaceV5(files, config, new WlMediaTransferCallback() {
     @Override public void onReady() { }
 
     @Override public void onProgress(float progress) {
@@ -2201,7 +2201,7 @@ implementation 'com.sifli:sifliwatchfacesdk:2.1.6@aar'
 
 ```text
 libs/
-  BluetoothSDK-2.5.4.129.aar
+  BluetoothSDK-2.5.4.130.aar
   qjs-watchface-15.0.16.aar      # 产出自 watchface 模块，含 SifliWatchSDK
   sifliezipsdk-2.3.9.aar
   siflicore-1.2.7.aar
@@ -2209,7 +2209,7 @@ libs/
 ```
 
 ```groovy
-implementation files('libs/BluetoothSDK-2.5.4.129.aar')
+implementation files('libs/BluetoothSDK-2.5.4.130.aar')
 implementation files('libs/qjs-watchface-15.0.16.aar')
 implementation files('libs/sifliezipsdk-2.3.9.aar')
 implementation files('libs/siflicore-1.2.7.aar')
@@ -2255,9 +2255,15 @@ Weather today = new Weather();
 // 气温、天气类型、湿度、日出日落等字段按模型填充
 List<Weather> forecast = new ArrayList<>();
 BluetoothSDK.setWeather("深圳", today, forecast, boolCallback);
+
+// 天气功能开关：0x22 / 类型 0x02。true 开，false 关。
+BluetoothSDK.getWeatherFeatureSwitch(boolValueCallback);
+BluetoothSDK.setWeatherFeatureSwitch(true, boolCallback);
 ```
 
 设备可能通过 `DeviceEvent` 主动索要天气；请注册设备事件监听后在回调里调用 `setWeather`。
+
+`setWeatherFeatureSwitch` 的成功回调只表示设备应答，不代表已经回读到当前开关。需要当前值时再调用 `getWeatherFeatureSwitch`。Demo 首页「天气开关」提供读取、开启、关闭三个操作。
 
 ---
 
@@ -3096,6 +3102,7 @@ BluetoothSDK.setPhysiologicalPeriodSetting(setting, boolCallback);
 | `addMusicEventListener` | 手表控制手机音乐 |
 | `addRingOffListener` | 拒接来电 |
 | `addReminderNotifyListener` | 杰理主动提醒；与 `removeReminderNotifyListener` 成对使用，见 §11.7 |
+| `addProbeListener` | 设备心跳包（0xD8 / 0x15）；与 `removeProbeListener` 成对使用，见 §20.1 |
 | `addRealtimeIntWithTimeListener` | 带设备毫秒时间戳的整数测量值，见 §9.4 |
 | `addRealtimeFloatWithTimeListener` | 带设备毫秒时间戳的浮点测量值，见 §9.4 |
 | `addNotProperlyWornCallback` | 当前测量的佩戴异常，见 §9.4 |
@@ -3106,6 +3113,25 @@ BluetoothSDK.setPhysiologicalPeriodSetting(setting, boolCallback);
 ```java
 BluetoothSDK.setDeviceEventFilter(event -> BluetoothSDK.isBind());
 ```
+
+### 20.1 心跳包
+
+设备通过发起操作 `0xD8`、操作码 `0x15` 主动发送心跳包。协议载荷只有操作码，没有设备时间字段。`ProbeCallback.onProbeReceived(mac, timestamp)` 的 `timestamp` 是手机收到该包时的本地时间，单位毫秒。
+
+设置周期使用通用设置 `0x63 / 0x71 / 0x16`，内容为 4 字节，单位分钟。`0` 表示关闭。注册监听不会修改周期，设置周期也不会自动开始监听。
+
+```java
+ProbeCallback probeListener = new ProbeCallback() {
+    @Override public void onProbeReceived(String macAddress, long timestamp) {
+        // timestamp 为手机接收时间，不是设备时钟。
+    }
+};
+BluetoothSDK.addProbeListener(probeListener);
+BluetoothSDK.setProbeInterval(1, boolCallback); // 1 分钟；0 为关闭
+BluetoothSDK.removeProbeListener(probeListener);
+```
+
+当前 Demo 首页「心跳包」分别提供开始／停止监听，以及 1 分钟、5 分钟、关闭。重复开始不重复注册；停止后丢弃旧会话已排队的回调。离开页面只移除本页监听，不把设备周期改回关闭。不要使用 `removeAllProbeListeners()` 清除其他模块订阅。
 
 ---
 
@@ -3185,7 +3211,7 @@ private void syncEnvironmentAndEndBind() {
 
 ### 23.1 依赖与权限
 
-当前 Demo 的本地交付版本为 `BluetoothSDK-2.5.4.129.aar` 和 `ai-1.5.1.29.aar`。AI 包是独立扩展，并非 BluetoothSDK 内置能力；本地 AAR 不携带 Maven 的传递依赖描述，不能只复制一个 `ai-*.aar` 就认为集成完成。
+当前 Demo 的本地交付版本为 `BluetoothSDK-2.5.4.130.aar` 和 `ai-1.5.1.29.aar`。AI 包是独立扩展，并非 BluetoothSDK 内置能力；本地 AAR 不携带 Maven 的传递依赖描述，不能只复制一个 `ai-*.aar` 就认为集成完成。
 
 当前 Demo 的配套厂商包包括 `QW_release_V4.7.2.aar`（AFlash）、`qjs-watchface-15.0.16.aar`、`BmpConvert_V1.6.0_10608_qiwo.aar`、`jl_pack_resource_V1.0.0_10_qiwo.aar`，以及所需 `sifliezipsdk`／`siflicore`／`sifliwatchfacesdk`。这是 Demo 完整运行时清单中的 AI 相关部分，不声明为任意产品都可裁剪的最小依赖；`AiCenter` 共用表盘等类型，裁剪需核对厂商交付要求。
 

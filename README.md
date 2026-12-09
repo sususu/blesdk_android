@@ -13,7 +13,7 @@ It covers the full product flow used in production apps:
 | Language | Kotlin (JVM 11) |
 | minSdk / targetSdk / compileSdk | 28 / 36 / 36 |
 | versionName / versionCode | `1.0` / `1` |
-| BluetoothSDK | **2.5.4.129** (`com.huawo.sdk.bluetoothsdk.BluetoothSDK`) |
+| BluetoothSDK | **2.5.4.130** (`com.huawo.sdk.bluetoothsdk.BluetoothSDK`) |
 | AI extension | **1.5.1.29** (`com.huawo.ai.AiCenter`) |
 | API reference | [`SDK_android.md`](./SDK_android.md) (Chinese, full SDK usage) |
 | AI chat / watchface / translate | [`AI_SDK_聊天_表盘_翻译.md`](./AI_SDK_聊天_表盘_翻译.md) (ZH) · [`AI_SDK_Chat_Watchface_Translate.md`](./AI_SDK_Chat_Watchface_Translate.md) (EN) |
@@ -53,6 +53,8 @@ It covers the full product flow used in production apps:
 | Automatic monitoring | Read / set heart-rate, SpO2, stress, skin-temperature and respiratory-rate monitoring |
 | Manual measurement (JieLi) | Start heart rate, SpO2, stress, HRV, respiratory rate or skin temperature; stop / retry stop with device callbacks |
 | Reminder listener (JieLi) | Independent reminder / workout-recognition start / stop subscriptions; display event source, category / payload and phone receive time |
+| Heartbeat | Listen for device heartbeat packets (0xD8 / 0x15) and set the interval in minutes; 0 turns it off |
+| Weather switch | Read, turn on, or turn off the device weather feature switch (0x22 / 0x02) |
 | AI analysis | Exercise / health analysis, insight, body status and sleep day / week / month reports with fixed sample inputs and real SDK requests |
 | Notifications | Social switches, SMS push, call hang-up, contacts |
 | Music push | Local music pick → SPP or Sifli channel |
@@ -408,7 +410,7 @@ All `*.aar` files in `app/libs/` are loaded by `fileTree`; `BmpConvert` is inclu
 
 | AAR | Role |
 |-----|------|
-| `BluetoothSDK-2.5.4.129.aar` | Main BLE SDK |
+| `BluetoothSDK-2.5.4.130.aar` | Main BLE SDK |
 | `ai-1.5.1.29.aar` | AI analysis and other AI integration APIs |
 | `QW_release_V4.7.2.aar` | AFlash runtime used by AI |
 | `BmpConvert_V1.6.0_10608_qiwo.aar` | JieLi watchface image conversion runtime |
