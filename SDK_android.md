@@ -826,6 +826,8 @@ BluetoothSDK.getActivityDataV2(
 | `BREATHS` | 呼吸频率 | `onBreaths(List<Breaths>)` |
 | `SKIN_TEMPERATURE` | 皮肤温度 | `onSkinTemperatures(List<SkinTemperature>)` |
 | `HEART_RES` | 静息心率 | `onHeartrates(List<Heartrate>)`；复用心率模型及 `resting` 字段 |
+| `TRAINING_LOAD` | 训练负荷 | `onTrainingLoads(List<TrainingLoad>)`；序号、毫秒时间戳、原始负荷值 |
+| `PAI` | 无屏 PAI | `onPais(List<PAI>)`；毫秒时间戳、总值与各强度的分值和时长 |
 | `BODY_TEMPERATURE` | 体温枚举 | 当前批量管理器没有对应解析及业务回调，不能按已支持类型使用 |
 | `WORKOUTS` | 运动记录 | 当前批量管理器不解析、不回调；请使用 `getWorkoutV2` |
 | `AIRECORD` | AI 录音 | 当前批量管理器不解析、不回调；请使用 `getAiRecordDataV2` |
@@ -852,7 +854,8 @@ BluetoothSDK.getActivityDataV2(types, new ActivityDataCallback() {
     @Override public void onHrvs(List<Hrv> hrvList) { /* 独立的 HRV 数据 */ }
     @Override public void onBreaths(List<Breaths> list) { /* 呼吸频率，时间为毫秒 */ }
     @Override public void onSkinTemperatures(List<SkinTemperature> list) { /* 浮点摄氏度 */ }
-    @Override public void onPais(List<PAI> paiList) { /* V2 不回调 PAI */ }
+    @Override public void onPais(List<PAI> paiList) { /* 请求 PAI 时返回 */ }
+    @Override public void onTrainingLoads(List<TrainingLoad> list) { /* 请求 TRAINING_LOAD 时返回 */ }
 
     @Override
     public void onFail(ActivityDataType dataType, int code) {
@@ -865,14 +868,14 @@ BluetoothSDK.getActivityDataV2(types, new ActivityDataCallback() {
 
 回调边界：
 
-1. 已支持的九种类型（原六类加 `BREATHS`、`SKIN_TEMPERATURE`、`HEART_RES`）无数据时，SDK 回调该类型对应的空列表，并继续下一类型。
+1. 上表已支持的十一种类型无数据时，SDK 回调该类型对应的空列表，并继续下一类型。
 2. 当前只有 `HRV`、`STRESS`、`BLOOD_OXYGEN` 的头包或数据包请求失败时，会先回调 `onFail(ActivityDataType, code)`，再回调对应空列表，并继续下一类型。其余已支持类型失败时进入对应空列表回调；不能把空列表一律认定为“设备无记录”，也不能假定新增类型都会进入类型化或通用 `onFail`。
 3. 已支持类型发生数据解析异常时，SDK 回调该类型对应的空列表，并继续下一类型。
-4. `dataTypes` 为 `null` 或空数组时，不会使用默认类型；SDK 依次回调心率、HRV、压力、血氧、睡眠、步数、呼吸频率、皮肤温度八个空列表后直接返回。这里不额外为 `HEART_RES` 再回调一次心率。
+4. `dataTypes` 为 `null` 或空数组时，不会使用默认类型；SDK 依次回调心率、HRV、压力、血氧、睡眠、步数、呼吸频率、皮肤温度、训练负荷九个空列表后直接返回。`HEART_RES` 和 `PAI` 不额外回调。
 5. 当前没有“全部类型处理完成”的统一回调；如业务需要统一收尾，应按实际请求的已支持类型及顺序统计。`HEART_RATE` 和 `HEART_RES` 共享 `onHeartrates`，同时请求时不能只按回调方法名去重计数；失败空列表也不能用于判断请求来源。
 6. 该接口不自动判断或切换平台：杰理平台使用 `getActivityDataV2`，思澈平台使用 `getActivityData`。
 
-`HEART_RES` 需要调用方显式加入请求数组；普通 `getHeartRateV2()` 只请求 `HEART_RATE`，不会自动附加静息心率。当前 Demo 的“同步数据（杰里）”未请求 `HEART_RES`。`WORKOUTS`、`AIRECORD` 仍使用各自专用接口，不能因为枚举存在就视为批量同步已覆盖。
+`HEART_RES` 需要调用方显式加入请求数组；普通 `getHeartRateV2()` 只请求 `HEART_RATE`，不会自动附加静息心率。Demo 为 `HEART_RES`、`TRAINING_LOAD`、`PAI` 各提供一个读取按钮，每次只传一个类型并等待对应回调。`WORKOUTS`、`AIRECORD` 仍使用各自专用接口，不能因为枚举存在就视为批量同步已覆盖。
 
 ---
 
@@ -1008,13 +1011,15 @@ for (Sleep sleep : sleepList) {
 
 #### 实体说明：`PAI`
 
-**含义**：Personal Activity Intelligence（个人活动智能指数）日/段统计。批量接口主要在**老协议** `getActivityData` 的 `onPais` 中出现；WL 批量 V2 中暂无 PAI。  
-**回调**：`onPais`  
-**删除**：`delPAIs`
+**含义**：Personal Activity Intelligence（个人活动智能指数）日/段统计。老协议 `getActivityData()` 和杰理无屏的 `getActivityDataV2([PAI], callback)` 均通过 `onPais` 返回。
+
+**回调**：`onPais`
+
+**删除接口**：老协议用 `delPAIs`，杰理无屏用 `delPAIsV2`。Demo 的无屏 PAI 示例只读取。
 
 | 字段 | 类型 | 单位 / 说明 |
 |------|------|-------------|
-| `time` | `long` | 时间（协议原始值经 `getTime()` 返回；对接时建议与样机核对是秒还是毫秒） |
+| `time` | `long` | 杰理 V2 回调为毫秒时间戳；旧协议返回原值 |
 | `totalValue` | `int` | PAI 总值 |
 | `lowValue` / `medialValue` / `highValue` | `int` | 低 / 中 / 高强度对应 PAI 分量 |
 | `lowDuration` / `medialDuration` / `highDuration` | `int` | 对应强度累计时长，单位 **秒** |
@@ -1112,7 +1117,7 @@ BluetoothSDK.getBreaths(new BreathsCallback() {
 
 新增类型的清理入口是 `delHrvV2(BoolCallback)`、`delSkinTemperature(BoolCallback)`、`delBreaths(BoolCallback)`。删除与读取分开；生产同步流程应先可靠保存，读取失败时不要自动删除。下方 Demo 的删除按钮是独立指令，不要求此前读取成功，也不由读取动作自动触发。
 
-当前 Demo 首页“同步数据（杰理）”只打开 `JLDataSyncFragment` 独立指令页，传递已选设备 MAC，不立即读取、删除或重连。页面采用卡片布局，18 个读取／删除按钮按三列排列，长文字保持字号换行，删除按钮标红；操作区与执行结果区分别滚动。其中九个读取按钮、九个删除按钮：原同步链八类数据的读／删接口保持不变，另补充 Workout 运动记录的独立读／删指令：
+当前 Demo 首页“同步数据（杰理）”只打开 `JLDataSyncFragment` 独立指令页，传递已选设备 MAC，不立即读取、删除或重连。页面采用卡片布局，十二个读取按钮、九个删除按钮和一个「结束运动并读取详情」按钮按三列排列，长文字保持字号换行，删除按钮标红；操作区与执行结果区分别滚动。单项读取和删除接口如下：
 
 ```text
 步数／活动：getStepV2          / delSports
@@ -1124,13 +1129,16 @@ HRV：      getHrvV2           / delHrvV2
 皮肤温度： getSkinTemperature / delSkinTemperature
 呼吸频率： getBreaths         / delBreaths
 运动记录： getWorkoutV2      / delWorkouts
+静息心率： getActivityDataV2([HEART_RES])     / 本页仅演示读取
+训练负荷： getActivityDataV2([TRAINING_LOAD]) / 本页仅演示读取
+无屏 PAI： getActivityDataV2([PAI])           / 本页仅演示读取
 ```
 
-18 个按钮分别调用 Repository 的单项接口封装，不串联其他数据类型，也不使用 §9.1 的批量接口。读取仅显示本次类型、条数和明细；返回空列表明确显示 0 条，读取成功或失败均不自动发送删除。删除只由相应按钮触发，不依赖上一次是否读取或是否返回非空列表；成功时展示对应删除指令已被设备确认，不自动回读或伪造剩余数量。删除会清理设备端对应类型的历史数据，生产 App 应在保存需要的数据后再删除。`delWorkouts()` 删除设备端全部 Workout 历史记录，不是删除某一条记录，也不是清理步数／活动摘要。
+单项读取和删除按钮分别调用 Repository 的对应接口封装，每次只处理一种数据。静息心率、训练负荷和无屏 PAI 使用 §9.1 的 V2 接口，每次只传一个类型。读取仅显示本次类型、条数和明细；返回空列表明确显示 0 条，读取成功或失败均不自动发送删除。删除只由相应按钮触发，不依赖上一次是否读取或是否返回非空列表；成功时展示对应删除指令已被设备确认，不自动回读或伪造剩余数量。删除会清理设备端对应类型的历史数据，生产 App 应在保存需要的数据后再删除。`delWorkouts()` 删除设备端全部 Workout 历史记录，不是删除某一条记录，也不是清理步数／活动摘要。「结束运动并读取详情」的调用流程见 §10.2。
 
 `JLDataSyncViewModel` 在每次实际操作前检查连接；未连接时按首页传入的已选 MAC 重连，缺少 MAC 或重连失败时不发送该数据指令。页面同时只处理一个操作，等待期间禁用全部指令按钮，开始操作清除上一结果。退出／ViewModel 清理时仅取消本页等待，以请求版本屏蔽迟到结果及旧任务的忙碌状态更新，不撤销已经排队或发送的 SDK 命令，也不清理全局 SDK 任务。日志保留接口、类型、重连、条数、成功／失败及原始错误码上下文。
 
-数据来自设备，不是本地模拟记录；保留现有模型的毫秒时间戳、浮点摄氏度及其他单位，不增加平台判断。新页结果不回写为首页“杰理同步完成”，不清空首页已有汇总；通用 `sync()`、其自动清理和首页底部汇总保持原行为。`getWorkoutV2()` 以 SDK 原始 `Workout` 模型展示运动记录及随回包提供的点列，和 `getStepV2()` 的步数／活动摘要分开；读取不自动删除，也不额外请求 `getWorkoutPoints()`。本页不读取 `HEART_RES` 或体温 `BODY_TEMPERATURE`；运动接口详见 §10。
+数据来自设备，不是本地模拟记录；保留现有模型的毫秒时间戳、浮点摄氏度及其他单位，不增加平台判断。新页结果不回写为首页“杰理同步完成”，不清空首页已有汇总；通用 `sync()`、其自动清理和首页底部汇总保持原行为。`getWorkoutV2()` 以 SDK 原始 `Workout` 模型展示运动记录及随回包提供的点列，和 `getStepV2()` 的步数／活动摘要分开；读取不自动删除，也不额外请求 `getWorkoutPoints()`。本页不读取体温 `BODY_TEMPERATURE`；运动接口详见 §10。
 
 当前交付 SDK 的杰理 V2 历史头包／详情使用 `0xBD`，响应校验同步使用 `0xBD`；皮肤温度、呼吸频率删除指令也已切换为 `0xBD`，其他删除类型仍沿用各自原指令。Demo 继续调用上述单项 API，不自行拼包，不增加平台判断或旧 `0xBE` 回退，需要使用匹配的设备固件。同名 `BluetoothSDK-2.5.4.129.aar` 不代表同一构建，替换交付包时应核对 API 与 SHA-256。
 
@@ -1332,6 +1340,17 @@ BluetoothSDK.addWorkoutStatusChangedCallback(new WorkoutStatusChangedCallback() 
 > 更细的开始/暂停/继续见实时数据里的 `WorkoutState`（`WorkoutRealtimeData.state`）。
 
 ---
+
+#### 杰理：结束运动后等待读取详情
+
+在设备上先开始一项运动，然后在「同步数据（杰理）」点击「结束运动并读取详情」。原「读取运动数据（Workout）」按钮可以直接查询历史记录。
+
+1. 调用 `BluetoothSDK.addDeviceRequestWorkoutSyncListener(listener)` 注册 `RequestWorkoutSyncCallback`，然后调用 `BluetoothSDK.stopWorkout(callback)`。先注册可接住早于结束应答到达的通知。
+2. SDK 将设备 `0xD8` 事件中的 `0x16` 送到 `listener.request()`。回调只投递一次就绪信号，等 SDK 分发结束后再取数或移除监听。
+3. 结束成功后最多等待 5 秒。已收到通知则立即继续，5 秒未收到也继续。两条路径汇合到同一次 `getWorkoutV2()` 调用，结果是设备返回的运动记录列表。
+4. 触发读取前用 `BluetoothSDK.removeDeviceRequestWorkoutSyncListener(listener)` 移除原实例，并核对仍连接同一台设备。结束失败或离开页面会取消等待并移除监听。读取结果展示在本页，清理设备历史记录仍由单独的删除按钮触发。
+
+Demo 用 `CompletableDeferred` 保存就绪信号、`withTimeoutOrNull(5_000L)` 等待，并在 `finally` 中清理监听。示例源码见 [JLDataSyncViewModel.kt](app/src/main/java/com/huawo/nt/sdkdemo/ui/features/JLDataSyncViewModel.kt) 的 `stopAndReadWorkout()`。
 
 ### 10.3 实体说明：`Workout`（运动摘要）
 
@@ -1747,30 +1766,32 @@ BluetoothSDK.removeReminderNotifyListener(reminderListener);
 
 `datas` 是附带字节，不承诺每种提醒都有相同字段布局或事件时间。Demo 展示原始数据与手机接收时间，最多保留最近 100 条；重复点击开始不重复注册，停止后丢弃旧会话已经排队的回调，页面停止时只移除本页监听。不要使用 `removeAllReminderNotifyListeners()` 清除其他模块订阅。
 
-同一页面另提供“开始运动识别监听／停止运动识别监听”，使用独立的 `WorkoutTypeRecognitionCallback`，不合并进 `ReminderNotifyCallback`：
+提醒监听与经典蓝牙连接请求监听可独立启停。提醒监听在 `onStop()` 移除本页回调，经典蓝牙连接请求监听在页面视图销毁时清理，见 §6.1。
+
+#### SDK 运动识别事件
+
+接入方可用独立的 `WorkoutTypeRecognitionCallback` 订阅运动识别事件。此处为 SDK 接口说明：
 
 ```java
 WorkoutTypeRecognitionCallback recognitionListener = new WorkoutTypeRecognitionCallback() {
     @Override public void onUpdate(int cate) {
         long receivedAtMs = System.currentTimeMillis(); // 手机接收时间；回调没有设备时间或附带数据。
-        // 展示 cate 原值及类别名称；投递到主线程后检查本组会话是否仍有效。
+        // 按产品需要处理 cate；更新界面时投递到主线程。
     }
 };
 BluetoothSDK.addWorkoutTypeRecognitionCallback(recognitionListener);
 
-// 独立停止或退出页面时，移除本页注册的同一个实例。
+// 不再需要监听时，移除注册时使用的同一个实例。
 BluetoothSDK.removeWorkoutTypeRecognitionCallback(recognitionListener);
 ```
 
-运动识别来自设备主动通知 TLV `0x1B`，SDK 检查数据非空后取第一个字节，调用 `onUpdate(int cate)`；提醒仍走 `0x1C`。注册／移除运动识别回调仅操作本地订阅，不发送设备自动识别开关、历史查询或启动运动命令，也不补发此前事件。页面不增加平台判断，不照搬生产 App 的识别弹窗、提醒偏好或启动运动业务。
+运动识别来自设备主动通知 TLV `0x1B`，SDK 检查数据非空后取第一个字节，调用 `onUpdate(int cate)`。注册／移除只影响本地订阅。设备运动自识别开关见 §11.8。
 
 类别展示沿用当前 HaWoFit 的映射：`1` 步行、`2` 跑步、`3` 骑行（这三类均为室内／室外候选），`4` 椭圆机、`5` 划船机。`cate` 不是 `WorkoutType` 枚举值，不能直接用该枚举转换；未知类别仍展示原始整数值。
 
-三组监听可独立启停，状态区分别显示当前状态。执行结果保留最近 100 条事件，停止后忽略本组旧回调。提醒和运动识别在 `onStop()` 移除本页的回调实例。经典蓝牙请求在页面视图销毁时清理，调用顺序见 §6.1。设备运动自识别开关在「闹钟与提醒（杰里）」页面操作，见 §11.8。
-
 ### 11.8 运动自识别开关（杰里）
 
-“闹钟与提醒（杰里）”页面的自动识别锻炼分组直接提供“读取运动自识别开关／开启运动自识别／关闭运动自识别”三个按钮，不跳转详情页。按钮实际调用 SDK，设置分别使用固定参数 `true`／`false`；读取和设置互不串联，不自动回读，不增加平台判断。“提醒监听（杰里）”页面提供独立的运动识别事件订阅。
+“闹钟与提醒（杰里）”页面的自动识别锻炼分组直接提供“读取运动自识别开关／开启运动自识别／关闭运动自识别”三个按钮，不跳转详情页。按钮实际调用 SDK，设置分别使用固定参数 `true`／`false`；读取和设置互不串联，不自动回读，不增加平台判断。
 
 ```java
 BluetoothSDK.getAutoDetectWorkoutsSwitch(new BoolValueCallback() {

@@ -33,6 +33,10 @@ class JLDataSyncFragment : BaseFeatureFragment() {
         addActionButton(actions, R.string.jl_data_read_skin) { viewModel.readSkinTemperature() }
         addActionButton(actions, R.string.jl_data_read_breaths) { viewModel.readBreaths() }
         addActionButton(actions, R.string.jl_data_read_workout) { viewModel.readWorkout() }
+        addActionButton(actions, R.string.jl_data_stop_and_read_workout) { viewModel.stopAndReadWorkout() }
+        addActionButton(actions, R.string.jl_data_read_resting_heart) { viewModel.readRestingHeartRate() }
+        addActionButton(actions, R.string.jl_data_read_training_load) { viewModel.readTrainingLoad() }
+        addActionButton(actions, R.string.jl_data_read_pai) { viewModel.readPai() }
 
         addActionButton(actions, R.string.jl_data_delete_step, destructive = true) { viewModel.deleteStep() }
         addActionButton(actions, R.string.jl_data_delete_heart, destructive = true) { viewModel.deleteHeartRate() }

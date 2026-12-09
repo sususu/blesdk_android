@@ -22,7 +22,6 @@ import com.huawo.sdk.bluetoothsdk.BluetoothSDK
 import com.huawo.sdk.bluetoothsdk.error.ErrorCode
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.ReminderNotifyCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.RequestBtConnectCallback
-import com.huawo.sdk.bluetoothsdk.interfaces.callback.WorkoutTypeRecognitionCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.event.ReminderNotifyType
 import java.text.SimpleDateFormat
 import java.util.ArrayDeque
@@ -40,7 +39,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
 /**
- * 提醒、运动识别和经典蓝牙连接请求各自订阅，退出时移除本页拥有的实例。
+ * 提醒和经典蓝牙连接请求各自订阅，退出时移除本页拥有的实例。
  */
 class ReminderListenerViewModel(
     application: Application,
@@ -57,9 +56,6 @@ class ReminderListenerViewModel(
     private var session = 0L
     // 本地接收状态与实例分开：移除失败仍保留实例供重试，但旧会话不再展示事件。
     private var reminderListening = false
-    private var workoutRecognitionListener: WorkoutTypeRecognitionCallback? = null
-    private var workoutRecognitionSession = 0L
-    private var workoutRecognitionListening = false
     private var btRequestListener: RequestBtConnectCallback? = null
     private var btRequestSession = 0L
     private var btRequestJob: Job? = null
@@ -122,58 +118,6 @@ class ReminderListenerViewModel(
         } catch (error: Exception) {
             // Retain the instance so a later stop/clear can retry its removal.
             showError("removeReminderNotifyListener reason=$reason", error)
-        }
-    }
-
-    fun startWorkoutRecognitionListening() {
-        Log.i(TAG, "startWorkoutRecognitionListening enter registered=${workoutRecognitionListener != null}")
-        if (workoutRecognitionListener != null) return
-        val currentSession = ++workoutRecognitionSession
-        val callback = object : WorkoutTypeRecognitionCallback() {
-            override fun onUpdate(cate: Int) {
-                // SDK 只给出类别，不带设备事件时间或附带字节；这里记录手机接收时间。
-                val receivedAtMs = System.currentTimeMillis()
-                mainHandler.post {
-                    // 独立版本只屏蔽旧运动识别事件，不影响同时开启的提醒监听。
-                    if (currentSession != workoutRecognitionSession || workoutRecognitionListener == null) return@post
-                    val event = str(
-                        R.string.workout_recognition_listener_event,
-                        receivedTime(receivedAtMs),
-                        cate,
-                        workoutRecognitionName(cate),
-                    )
-                    appendEvent(event)
-                    Log.i(TAG, "onWorkoutRecognition session=$currentSession cate=$cate $event")
-                }
-            }
-        }
-        try {
-            workoutRecognitionListener = callback
-            repository.addWorkoutTypeRecognitionCallback(callback)
-            workoutRecognitionListening = true
-            showListeningStatus()
-            Log.i(TAG, "startWorkoutRecognitionListening registered session=$currentSession")
-        } catch (error: Exception) {
-            workoutRecognitionSession++
-            workoutRecognitionListener = null
-            workoutRecognitionListening = false
-            showError("addWorkoutTypeRecognitionCallback", error)
-        }
-    }
-
-    fun stopWorkoutRecognitionListening(reason: String = "button") {
-        Log.i(TAG, "stopWorkoutRecognitionListening enter reason=$reason registered=${workoutRecognitionListener != null}")
-        val callback = workoutRecognitionListener ?: return
-        workoutRecognitionSession++
-        workoutRecognitionListening = false
-        try {
-            repository.removeWorkoutTypeRecognitionCallback(callback)
-            workoutRecognitionListener = null
-            showListeningStatus()
-            Log.i(TAG, "stopWorkoutRecognitionListening removed reason=$reason")
-        } catch (error: Exception) {
-            // 失败时保留原实例供再次停止重试；旧会话的排队事件已失效。
-            showError("removeWorkoutTypeRecognitionCallback reason=$reason", error)
         }
     }
 
@@ -281,18 +225,6 @@ class ReminderListenerViewModel(
     private fun receivedTime(receivedAtMs: Long): String =
         SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.getDefault()).format(Date(receivedAtMs))
 
-    /** cate 沿用 HaWoFit 的类别映射，不直接转换为 WorkoutType；未知类别仍展示原始值。 */
-    private fun workoutRecognitionName(cate: Int): String = str(
-        when (cate) {
-            1 -> R.string.workout_recognition_walking
-            2 -> R.string.workout_recognition_running
-            3 -> R.string.workout_recognition_cycling
-            4 -> R.string.workout_recognition_elliptical
-            5 -> R.string.workout_recognition_rowing
-            else -> R.string.workout_recognition_unknown
-        },
-    )
-
     private fun appendEvent(event: String) {
         events.addFirst(event)
         if (events.size > MAX_EVENTS) events.removeLast()
@@ -300,11 +232,7 @@ class ReminderListenerViewModel(
     }
 
     private fun showListeningStatus() {
-        val status = str(
-            R.string.reminder_listener_status,
-            str(if (reminderListening) R.string.reminder_listener_listening else R.string.reminder_listener_stopped),
-            str(if (workoutRecognitionListening) R.string.workout_recognition_listener_listening else R.string.workout_recognition_listener_stopped),
-        )
+        val status = str(if (reminderListening) R.string.reminder_listener_listening else R.string.reminder_listener_stopped)
         val btStatus = str(if (btRequestListener != null) R.string.bt_request_listening else R.string.bt_request_stopped)
         _uiState.update { it.copy(status = "$status\n$btStatus") }
     }
@@ -318,7 +246,6 @@ class ReminderListenerViewModel(
 
     override fun onCleared() {
         stopListening("viewModelCleared")
-        stopWorkoutRecognitionListening("viewModelCleared")
         stopBtRequestListening()
         super.onCleared()
     }

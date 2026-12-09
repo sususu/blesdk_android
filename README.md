@@ -51,7 +51,7 @@ It covers the full product flow used in production apps:
 | Alarms & reminders (JieLi) | Independent Home entry; alarm / custom-reminder read, add and delete, plus low-battery, vibration and workout auto-detection settings |
 | Automatic monitoring | Read / set heart-rate, SpO2, stress, skin-temperature and respiratory-rate monitoring |
 | Manual measurement (JieLi) | Start heart rate, SpO2, stress, HRV, respiratory rate or skin temperature; stop / retry stop with device callbacks |
-| Reminder listener (JieLi) | Independent reminder, workout-recognition, and device-requested classic Bluetooth connection examples |
+| Reminder listener (JieLi) | Independent reminder and device-requested classic Bluetooth connection examples |
 | AI analysis | Exercise / health analysis, insight, body status and daily sleep reports with fixed sample inputs and real SDK requests |
 | Notifications | Social switches, SMS push, call hang-up, contacts |
 | Music push | Local music pick → SPP or Sifli channel |
@@ -225,10 +225,10 @@ Home then writes MAC / name / info into `BoundDeviceStore` and enables auto-reco
 **Legacy Sync** keeps its existing connection / reconnection and one-click synchronization flow. **Sync (JieLi)** only opens an independent command page and passes the selected device MAC; entering that page does not initiate a read, delete or reconnect.
 
 - **Legacy Sync:** query health data counts, then read activities, heart rates, sleeps and HRV through the existing generic chain. Deletion failures are currently ignored, and the demo still reports sync completion.
-- **Sync (JieLi):** a card-based page displays nine read buttons and nine delete buttons in three columns, with delete labels in red and independently scrollable action / result areas. Each button calls only its corresponding data API; reads show the type, count and full model details without deleting anything. Deletes are explicit and do not depend on a preceding non-empty read; acknowledgement does not fabricate a remaining-record count or trigger automatic readback.
+- **Sync (JieLi):** a card-based page displays twelve read buttons and nine delete buttons in three columns, with delete labels in red and independently scrollable action / result areas. Individual read / delete buttons call their corresponding data APIs. Reads show the type, count and full model details without deleting anything. Deletes are explicit and do not depend on a preceding non-empty read; acknowledgement does not fabricate a remaining-record count or trigger automatic readback. **Stop workout and read details** waits up to five seconds for the device's `0x16` notification, then reads the records once. See [SDK guide §10.2](./SDK_android.md#102-app-控制运动).
 - Legacy Sync still summarizes data and attempts to clear non-empty types. The JieLi command page checks the connection when an operation is clicked, reconnects to the selected MAC if needed, serializes page operations, and cancels only its own wait on exit while ignoring late results. Its results stay on that page and do not replace the Home summary. This demo has no health database; save required device history reliably before explicitly deleting it.
 
-The JieLi page covers step / activity, heart rate, sleep, HRV, SpO2, stress, skin temperature, respiratory rate and Workout history. Workout uses its independent `getWorkoutV2` read, displays the SDK model and any point lists returned with it, and provides a separate `delWorkouts` action to delete all device Workout history. Reading never triggers deletion or a separate point request. The page does not request the separate resting-heart-rate type and adds no platform detection. The read / delete mappings and deletion boundaries are documented in [SDK guide §9](./SDK_android.md#9-健康数据同步).
+The JieLi page covers step / activity, heart rate, sleep, HRV, SpO2, stress, skin temperature, respiratory rate and Workout history. Workout uses its independent `getWorkoutV2` read, displays the SDK model and any point lists returned with it, and provides a separate `delWorkouts` action to delete all device Workout history. Reading never triggers deletion or a separate point request. Separate resting heart rate, training load and screenless PAI buttons each request one `getActivityDataV2` type. The read / delete mappings and deletion boundaries are documented in [SDK guide §9](./SDK_android.md#9-健康数据同步).
 
 ### Goals / Alarms / Notify
 
@@ -253,7 +253,7 @@ Six start buttons call the SDK for heart rate, SpO2, stress, HRV, respiratory ra
 
 ### Reminder listener (JieLi)
 
-The page provides independent start and stop controls for device reminders, workout recognition, and classic Bluetooth connection requests. Reminder events retain their type and payload. Workout recognition displays the raw category and its name. The result list displays the source and phone receive time for up to 100 recent events.
+The page provides independent start and stop controls for device reminders and classic Bluetooth connection requests. Reminder events retain their type and payload. The result list displays the source and phone receive time for up to 100 recent events.
 
 Bind the JT01 device over BLE and tap **Start classic Bluetooth request listening**. When the watch requests a connection, the sample checks the Android bond state, calls `createBondForBtRequest()` if needed, then calls `connectProfiles(callback)` to confirm both HFP and A2DP. Stop listening to cancel pending work and remove the listener. See [SDK guide §6.1](./SDK_android.md#61-经典蓝牙配对部分机型需要) and [§11.7](./SDK_android.md#117-提醒监听杰里).
 

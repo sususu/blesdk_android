@@ -41,6 +41,7 @@ import com.huawo.sdk.bluetoothsdk.callback.ConnectCallback
 import com.huawo.sdk.bluetoothsdk.callback.DisconnectCallback
 import com.huawo.sdk.bluetoothsdk.core.callback.ScanCallback
 import com.huawo.sdk.bluetoothsdk.core.model.Device
+import com.huawo.sdk.bluetoothsdk.interfaces.callback.ActivityDataCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.ActivityNumCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.AlarmsCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.AvailableStorageCallback
@@ -62,7 +63,6 @@ import com.huawo.sdk.bluetoothsdk.interfaces.callback.MonitorStateChangedCallbac
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.NotProperlyWornCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.ReminderNotifyCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.RemindersCallback
-import com.huawo.sdk.bluetoothsdk.interfaces.callback.WorkoutTypeRecognitionCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.WorkoutsCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.SedentaryReminderCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.SkinTemperatureCallback
@@ -113,6 +113,7 @@ import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.GoalType
 import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.GpsStatus
 import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.Heartrate
 import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.Hrv
+import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.PAI
 import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.RepeatPeriodUnit
 import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.Reminder
 import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.ReminderType
@@ -126,6 +127,8 @@ import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.Spo2
 import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.Sport
 import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.Stress
 import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.TimePoint
+import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.TrainingLoad
+import com.huawo.sdk.bluetoothsdk.wl.models.ActivityDataType
 import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.Unit as MeasureUnit
 import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.UserInfo
 import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.VibrationSettings
@@ -803,6 +806,47 @@ class BleRepository(private val application: Application) {
             })
         }
 
+    /** Request one type so the shared heart-rate callback identifies resting history unambiguously. */
+    suspend fun readJieLiHistory(type: ActivityDataType): List<String> {
+        require(type == ActivityDataType.HEART_RES || type == ActivityDataType.TRAINING_LOAD ||
+            type == ActivityDataType.PAI) { "Unsupported Demo history type: $type" }
+        return suspendCancellableCoroutine { cont ->
+            BluetoothSDK.getActivityDataV2(arrayOf(type), object : ActivityDataCallback() {
+                private fun complete(rows: List<String>) {
+                    mainHandler.post { if (cont.isActive) cont.resume(rows) }
+                }
+
+                override fun onHeartrates(list: List<Heartrate>?) {
+                    if (type == ActivityDataType.HEART_RES) complete(list.orEmpty().map { it.toModel().toString() })
+                }
+
+                override fun onTrainingLoads(list: List<TrainingLoad>?) {
+                    if (type == ActivityDataType.TRAINING_LOAD) complete(list.orEmpty().map {
+                        "TrainingLoad(index=${it.index}, timeMs=${it.time}, value=${it.getVal()})"
+                    })
+                }
+
+                override fun onPais(list: List<PAI>?) {
+                    if (type == ActivityDataType.PAI) complete(list.orEmpty().map { it.toString() })
+                }
+
+                override fun onFail(code: Int) {
+                    mainHandler.post {
+                        if (cont.isActive) cont.resumeWithException(SdkException(code, "getActivityDataV2($type) failed"))
+                    }
+                }
+
+                override fun onFail(dataType: ActivityDataType, code: Int) {
+                    if (dataType == type) onFail(code)
+                }
+
+                override fun onSports(list: List<Sport>?) = Unit
+                override fun onSleeps(list: List<Sleep>?) = Unit
+                override fun onHrvs(list: List<Hrv>?) = Unit
+            })
+        }
+    }
+
     suspend fun deleteSports() = awaitVoid("deleteSports failed") { BluetoothSDK.delSports(it) }
 
     suspend fun deleteHeartrates() =
@@ -956,13 +1000,6 @@ class BleRepository(private val application: Application) {
 
     /** 只移除指定订阅，不清空其他页面或模块注册的提醒监听。 */
     fun removeReminderNotifyListener(callback: ReminderNotifyCallback) = BluetoothSDK.removeReminderNotifyListener(callback)
-
-    /** 只订阅运动类型识别事件，不发送设备自动识别开关或启动运动命令。 */
-    fun addWorkoutTypeRecognitionCallback(callback: WorkoutTypeRecognitionCallback) =
-        BluetoothSDK.addWorkoutTypeRecognitionCallback(callback)
-
-    fun removeWorkoutTypeRecognitionCallback(callback: WorkoutTypeRecognitionCallback) =
-        BluetoothSDK.removeWorkoutTypeRecognitionCallback(callback)
 
     /** Device setting only; reading or writing it does not register a recognition listener. */
     suspend fun getAutoDetectWorkoutsSwitch(): Boolean =
