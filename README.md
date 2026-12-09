@@ -14,7 +14,7 @@ It covers the full product flow used in production apps:
 | minSdk / targetSdk / compileSdk | 28 / 36 / 36 |
 | versionName / versionCode | `1.0` / `1` |
 | BluetoothSDK | **2.5.4.130** (`com.huawo.sdk.bluetoothsdk.BluetoothSDK`) |
-| AI extension | **1.5.1.29** (`com.huawo.ai.AiCenter`) |
+| AI extension | **1.5.1.30** (`com.huawo.ai.AiCenter`) |
 | API reference | [`SDK_android.md`](./SDK_android.md) (Chinese, full SDK usage) |
 | AI chat / watchface / translate | [`AI_SDK_聊天_表盘_翻译.md`](./AI_SDK_聊天_表盘_翻译.md) (ZH) · [`AI_SDK_Chat_Watchface_Translate.md`](./AI_SDK_Chat_Watchface_Translate.md) (EN) |
 
@@ -52,10 +52,10 @@ It covers the full product flow used in production apps:
 | Alarms & reminders (JieLi) | Independent Home entry; alarm / custom-reminder read, add and delete, plus low-battery, vibration and workout auto-detection settings |
 | Automatic monitoring | Read / set heart-rate, SpO2, stress, skin-temperature and respiratory-rate monitoring |
 | Manual measurement (JieLi) | Start heart rate, SpO2, stress, HRV, respiratory rate or skin temperature; stop / retry stop with device callbacks |
-| Reminder listener (JieLi) | Independent reminder / workout-recognition start / stop subscriptions; display event source, category / payload and phone receive time |
+| Reminder listener (JieLi) | Independent reminder and device-requested classic Bluetooth connection examples |
 | Heartbeat | Listen for device heartbeat packets (0xD8 / 0x15) and set the interval in minutes; 0 turns it off |
 | Weather switch | Read, turn on, or turn off the device weather feature switch (0x22 / 0x02) |
-| AI analysis | Exercise / health analysis, insight, body status and sleep day / week / month reports with fixed sample inputs and real SDK requests |
+| AI analysis | Exercise / health analysis, insight, body status and daily sleep reports with fixed sample inputs and real SDK requests |
 | Notifications | Social switches, SMS push, call hang-up, contacts |
 | Music push | Local music pick → SPP or Sifli channel |
 | Album push | Photo pick → ezip/bin → SPP or Sifli channel |
@@ -230,10 +230,10 @@ Home then writes MAC / name / info into `BoundDeviceStore` and enables auto-reco
 **Legacy Sync** keeps its existing connection / reconnection and one-click synchronization flow. **Sync (JieLi)** only opens an independent command page and passes the selected device MAC; entering that page does not initiate a read, delete or reconnect.
 
 - **Legacy Sync:** query health data counts, then read activities, heart rates, sleeps and HRV through the existing generic chain. Deletion failures are currently ignored, and the demo still reports sync completion.
-- **Sync (JieLi):** a card-based page displays nine read buttons and nine delete buttons in three columns, with delete labels in red and independently scrollable action / result areas. Each button calls only its corresponding data API; reads show the type, count and full model details without deleting anything. Deletes are explicit and do not depend on a preceding non-empty read; acknowledgement does not fabricate a remaining-record count or trigger automatic readback.
+- **Sync (JieLi):** a card-based page displays twelve read buttons and nine delete buttons in three columns, with delete labels in red and independently scrollable action / result areas. Individual read / delete buttons call their corresponding data APIs. Reads show the type, count and full model details without deleting anything. Deletes are explicit and do not depend on a preceding non-empty read; acknowledgement does not fabricate a remaining-record count or trigger automatic readback. **Stop workout and read details** waits up to five seconds for the device's `0x16` notification, then reads the records once. See [SDK guide §10.2](./SDK_android.md#102-app-控制运动).
 - Legacy Sync still summarizes data and attempts to clear non-empty types. The JieLi command page checks the connection when an operation is clicked, reconnects to the selected MAC if needed, serializes page operations, and cancels only its own wait on exit while ignoring late results. Its results stay on that page and do not replace the Home summary. This demo has no health database; save required device history reliably before explicitly deleting it.
 
-The JieLi page covers step / activity, heart rate, sleep, HRV, SpO2, stress, skin temperature, respiratory rate and Workout history. Workout uses its independent `getWorkoutV2` read, displays the SDK model and any point lists returned with it, and provides a separate `delWorkouts` action to delete all device Workout history. Reading never triggers deletion or a separate point request. The page does not request the separate resting-heart-rate type and adds no platform detection. The read / delete mappings and deletion boundaries are documented in [SDK guide §9](./SDK_android.md#9-健康数据同步).
+The JieLi page covers step / activity, heart rate, sleep, HRV, SpO2, stress, skin temperature, respiratory rate and Workout history. Workout uses its independent `getWorkoutV2` read, displays the SDK model and any point lists returned with it, and provides a separate `delWorkouts` action to delete all device Workout history. Reading never triggers deletion or a separate point request. Separate resting heart rate, training load and screenless PAI buttons each request one `getActivityDataV2` type. The read / delete mappings and deletion boundaries are documented in [SDK guide §9](./SDK_android.md#9-健康数据同步).
 
 ### Goals / Alarms / Notify
 
@@ -254,17 +254,17 @@ The JieLi automatic-monitoring page shows one row per metric with a real-device 
 
 ### Manual measurement (JieLi)
 
-Six start buttons call the SDK for heart rate, SpO2, stress, HRV, respiratory rate and skin temperature. The page keeps one measurement session, receives timestamped integer / float values, handles wear and device-stop events, and allows retrying an unconfirmed stop. A start acknowledgement is not measurement completion; unsupported device capabilities remain SDK errors. See [SDK guide §9.4](./SDK_android.md#94-手动测量杰里).
+Six start buttons call the SDK for heart rate, SpO2, stress, HRV, respiratory rate and skin temperature. Heart rate uses `HeartrateWithTimeCallback` to display bpm, the device timestamp in milliseconds and the device-supplied resting flag; the other metrics retain their integer / float callbacks. The updated SDK expects a six-byte heart-rate sample and does not accept the old five-byte format. The page keeps one measurement session, handles wear and device-stop events, and allows retrying an unconfirmed stop. A start acknowledgement is not measurement completion; unsupported device capabilities remain SDK errors. See [SDK guide §9.4](./SDK_android.md#94-手动测量杰里).
 
 ### Reminder listener (JieLi)
 
-The page uses status, actions and results cards. Its four independent device-reminder / workout-recognition start / stop buttons use the same three-column layout and fixed-size wrapping labels as the other redesigned pages. The two subscriptions can run together; stopping one does not stop the other. Reminder events retain their type and payload; workout recognition shows the raw category and its name (1 walking, 2 running, 3 cycling, 4 elliptical training, 5 rowing machine; unknown values remain visible). Both display the phone receive time and event source in a shared list of up to 100 recent events.
+The page provides independent start and stop controls for device reminders and classic Bluetooth connection requests. Reminder events retain their type and payload. The result list displays the source and phone receive time for up to 100 recent events.
 
-Registration only subscribes to future events; it does not enable a device reminder / recognition switch or start a workout. Leaving the page removes both callback instances owned by this page, and old-session queued events are ignored independently. No platform check is added. See [SDK guide §11.7](./SDK_android.md#117-提醒监听杰里).
+Bind the JT01 device over BLE and tap **Start classic Bluetooth request listening**. When the watch requests a connection, the sample checks the Android bond state, calls `createBondForBtRequest()` if needed, then calls `connectProfiles(callback)` to confirm both HFP and A2DP. Stop listening to cancel pending work and remove the listener. See [SDK guide §6.1](./SDK_android.md#61-经典蓝牙配对部分机型需要) and [§11.7](./SDK_android.md#117-提醒监听杰里).
 
 ### AI Analysis
 
-Open **AI** from Home. Its card-based menu provides **Usage guide**, **AI DEMO**, then an **AI analysis** group with exercise / health analysis, insight, body status and sleep day / week / month entries. Buttons use three columns and fixed-size wrapping labels. The guide retains all existing integration instructions in cards. AI DEMO uses a standalone card layout for device information, recording / platform selectors, geometry, actions, image previews and collapsible logs; it reuses the existing watchface / recording logic without changing the embedded watchface tab layout. Each analysis entry opens its own selected-report page with status, parameters, actions and results cards, retaining the existing instructions, editable configuration, matching request button, inputs, results and errors. Health inputs remain fixed samples, and requests still use the real cloud SDK.
+Open **AI** from Home. Its card-based menu provides **Usage guide**, **AI DEMO**, then an **AI analysis** group with exercise / health analysis, insight, body status and daily sleep entries. Buttons use three columns and fixed-size wrapping labels. The guide retains all existing integration instructions in cards. AI DEMO uses a standalone card layout for device information, recording / platform selectors, geometry, actions, image previews and collapsible logs; it reuses the existing watchface / recording logic without changing the embedded watchface tab layout. Each analysis entry opens its own selected-report page with status, parameters, actions and results cards, retaining the existing instructions, editable configuration, matching request button, inputs, results and errors. Health inputs remain fixed samples, and requests still use the real cloud SDK.
 
 - DeviceId defaults to the currently connected MAC in lowercase without separators; DeviceId, channel ID and AppKey remain editable.
 - The AI menu only navigates; OmniAgent initialization still starts when an analysis feature page opens. Insight, body status and sleep request buttons become available after successful initialization. Their existing busy / readiness collector continues to own button availability; the shared card renderer must not re-enable an unauthorized report. Editing the configuration invalidates readiness; use **Reinitialize / retry** before requesting the selected report again.
@@ -411,7 +411,7 @@ All `*.aar` files in `app/libs/` are loaded by `fileTree`; `BmpConvert` is inclu
 | AAR | Role |
 |-----|------|
 | `BluetoothSDK-2.5.4.130.aar` | Main BLE SDK |
-| `ai-1.5.1.29.aar` | AI analysis and other AI integration APIs |
+| `ai-1.5.1.30.aar` | AI analysis and other AI integration APIs |
 | `QW_release_V4.7.2.aar` | AFlash runtime used by AI |
 | `BmpConvert_V1.6.0_10608_qiwo.aar` | JieLi watchface image conversion runtime |
 | `jl_pack_resource_V1.0.0_10_qiwo.aar` | JieLi resource packing runtime |

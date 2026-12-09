@@ -9,6 +9,7 @@ import com.adf.oa.contracts.init.DeviceConfig
 import com.adf.oa.contracts.init.InitConfig
 import com.google.gson.Gson
 import com.huawo.ai.AiCenter
+import com.huawo.ai.handler.DefaultOmniAgentErrorMessageProvider
 import com.huawo.ai.handler.impl.AFlashBodyStatusReportHandler
 import com.huawo.ai.handler.impl.AFlashInsightReportHandler
 import com.huawo.ai.handler.impl.AFlashScreenlessHealthAnalysisHandler
@@ -44,11 +45,11 @@ import org.json.JSONObject
 
 /**
  * 无屏 AI 分析示例：固定健康入参实际请求云端，结果仅供页面展示。
- * 洞察、身体状态和三种睡眠报告共用页面进入时完成的 OmniAgent 初始化；
+ * 洞察、身体状态和睡眠日报共用页面进入时完成的 OmniAgent 初始化；
  * 运动健康分析保留独立的 AFlash 初始化流程，本页分别管理初始化等待与报告生成任务。
  */
 class AiAnalysisViewModel(application: Application) : AndroidViewModel(application) {
-    enum class Report { HEALTH, INSIGHT, BODY, DAY, WEEK, MONTH }
+    enum class Report { HEALTH, INSIGHT, BODY, DAY }
     private companion object {
         const val TAG = "AiAnalysisVM"
         // Demo defaults match HaWoFit NoScreen's initializeOmniAgent configuration.
@@ -85,7 +86,7 @@ class AiAnalysisViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     /**
-     * 页面进入或手动重试时初始化 OmniAgent，成功后才允许提交对应五项报告。
+     * 页面进入或手动重试时初始化 OmniAgent，成功后才允许提交报告。
      * deviceId、channelId、appKey 为本次配置快照；此入口不初始化 AFlash。
      */
     fun initialize(deviceId: String, channelId: String, appKey: String) {
@@ -155,29 +156,17 @@ class AiAnalysisViewModel(application: Application) : AndroidViewModel(applicati
                         showInput(input)
                         initializeHealth(deviceId)
                         healthReport(sample)
-                    } else {
-                        val payload = when (report) {
-                            Report.INSIGHT -> insightSample()
-                            Report.BODY -> JSONArray().put(bodySample()).toString()
-                            else -> {
-                                val days = when (report) { Report.WEEK -> 7; Report.MONTH -> 30; else -> 1 }
-                                JSONObject().put("dimension", report.name).put("is24Hour", true)
-                                    .put("date", dateRange(days))
-                                    .put("sleep_h", List(days) { "23:00:00" }.joinToString(","))
-                                    .put("getUp_h", List(days) { "07:00:00" }.joinToString(",")).toString()
-                            }
-                        }
-                        input = payload
+                    } else if (report == Report.DAY) {
+                        val request = sleepSample()
+                        input = Gson().toJson(request.records)
                         showInput(input)
-                        when (report) {
-                            Report.INSIGHT -> insightReport(AiInsightRequest(deviceId, payload))
-                            Report.BODY -> bodyReport(AiBodyStatusRequest(deviceId, payload))
-                            else -> {
-                                val json = JSONObject(payload)
-                                sleepReport(AiSleepRequest(deviceId, report.name, json.getString("date"),
-                                    json.getString("sleep_h"), json.getString("getUp_h"), true))
-                            }
-                        }
+                        sleepReport(request)
+                    } else {
+                        input = if (report == Report.INSIGHT) insightSample()
+                            else JSONArray().put(bodySample()).toString()
+                        showInput(input)
+                        if (report == Report.INSIGHT) insightReport(AiInsightRequest(deviceId, input))
+                        else bodyReport(AiBodyStatusRequest(deviceId, input))
                     }
                 }
                 if (version != operationVersion) return@launch
@@ -281,8 +270,8 @@ class AiAnalysisViewModel(application: Application) : AndroidViewModel(applicati
     private suspend fun insightReport(request: AiInsightRequest): String = suspendCancellableCoroutine { continuation ->
         val handler = AiCenter.getInstance().generateInsightReport(context, request, object : AFlashInsightReportHandler.Callback {
             override fun onSuccess(json: String) { if (continuation.isActive) continuation.resume(json) }
-            override fun onFailure(code: Int, message: String?) {
-                if (continuation.isActive) continuation.resumeWithException(SdkException(code, "insightReport: $message"))
+            override fun onFailure(code: Int, message: String?, fromAgent: Boolean) {
+                if (continuation.isActive) continuation.resumeWithException(reportError("insightReport", code, message, fromAgent))
             }
         })
         continuation.invokeOnCancellation { handler.cancel() }
@@ -291,8 +280,8 @@ class AiAnalysisViewModel(application: Application) : AndroidViewModel(applicati
     private suspend fun bodyReport(request: AiBodyStatusRequest): String = suspendCancellableCoroutine { continuation ->
         val handler = AiCenter.getInstance().generateBodyStatusReport(context, request, object : AFlashBodyStatusReportHandler.Callback {
             override fun onSuccess(json: String) { if (continuation.isActive) continuation.resume(json) }
-            override fun onFailure(code: Int, message: String?) {
-                if (continuation.isActive) continuation.resumeWithException(SdkException(code, "bodyStatusReport: $message"))
+            override fun onFailure(code: Int, message: String?, fromAgent: Boolean) {
+                if (continuation.isActive) continuation.resumeWithException(reportError("bodyStatusReport", code, message, fromAgent))
             }
         })
         continuation.invokeOnCancellation { handler.cancel() }
@@ -301,11 +290,19 @@ class AiAnalysisViewModel(application: Application) : AndroidViewModel(applicati
     private suspend fun sleepReport(request: AiSleepRequest): String = suspendCancellableCoroutine { continuation ->
         val handler = AiCenter.getInstance().generateSleepReport(context, request, object : AFlashSleepReportHandler.Callback {
             override fun onSuccess(json: String) { if (continuation.isActive) continuation.resume(json) }
-            override fun onFailure(code: Int, message: String?) {
-                if (continuation.isActive) continuation.resumeWithException(SdkException(code, "sleepReport: $message"))
+            override fun onFailure(code: Int, message: String?, fromAgent: Boolean) {
+                if (continuation.isActive) continuation.resumeWithException(reportError("sleepReport", code, message, fromAgent))
             }
         })
         continuation.invokeOnCancellation { handler.cancel() }
+    }
+
+    private fun reportError(api: String, code: Int, message: String?, fromAgent: Boolean): SdkException {
+        val displayMessage = if (fromAgent) {
+            val locale = LocaleHelper.localizedContext(context).resources.configuration.locales[0].toLanguageTag()
+            DefaultOmniAgentErrorMessageProvider.messageForCode(context, code, locale)
+        } else message
+        return SdkException(code, "$api: ${displayMessage.orEmpty()}")
     }
 
     /** 页面停止时取消自身等待／生成任务；保留已完成的初始化，不销毁全局 AI 单例。 */
@@ -328,6 +325,40 @@ class AiAnalysisViewModel(application: Application) : AndroidViewModel(applicati
     }
 
     private fun dateRange(days: Int) = if (days == 1) date(0) else "${date(0)}-${date(days - 1)}"
+
+    private fun sleepSample(): AiSleepRequest {
+        fun stage(type: String, from: String, to: String) = AiSleepRequest.Stage().apply {
+            stage = type
+            start = from
+            end = to
+        }
+        val calendar = Calendar.getInstance()
+        val format = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        // Match the production daily request: up to seven records, newest wake date first.
+        val records = List(7) {
+            val wakeDate = format.format(calendar.time)
+            calendar.add(Calendar.DAY_OF_YEAR, -1)
+            val sleepDate = format.format(calendar.time)
+            AiSleepRequest.DayRecord().apply {
+                date = wakeDate
+                sleep_h = "$sleepDate 23:00:00"
+                getUp_h = "$wakeDate 07:00:00"
+                deep_sleep = 90
+                light_sleep = 280
+                rem_sleep = 90
+                awake_minutes = 20
+                awakening_count = 1
+                stages = listOf(
+                    stage("light", sleep_h, "$wakeDate 00:30:00"),
+                    stage("deep", "$wakeDate 00:30:00", "$wakeDate 02:00:00"),
+                    stage("light", "$wakeDate 02:00:00", "$wakeDate 05:10:00"),
+                    stage("awake", "$wakeDate 05:10:00", "$wakeDate 05:30:00"),
+                    stage("rem", "$wakeDate 05:30:00", getUp_h),
+                )
+            }
+        }
+        return AiSleepRequest(deviceId, Report.DAY.name, records, true)
+    }
 
     private fun healthSample() = HealthData().apply {
         setGender(1); setAge(30); setWeight(700); setHeight(175); setUnit(0)

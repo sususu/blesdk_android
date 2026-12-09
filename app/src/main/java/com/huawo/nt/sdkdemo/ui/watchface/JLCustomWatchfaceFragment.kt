@@ -29,7 +29,7 @@ import com.huawo.nt.sdkdemo.util.WatchfaceImageUtils
 import com.huawo.nt.sdkdemo.util.JLCustomWatchfacePackUtil
 import com.huawo.sdk.bluetoothsdk.BluetoothSDK
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.IntValueCallback
-import com.huawo.sdk.bluetoothsdk.wl.media.WlMediaTransferCallback
+import com.huawo.sdk.bluetoothsdk.wl.watch.WlCustomWatchfaceCallback
 import com.skydoves.colorpickerview.ColorEnvelope
 import com.skydoves.colorpickerview.ColorPickerDialog
 import com.skydoves.colorpickerview.listeners.ColorEnvelopeListener
@@ -120,7 +120,7 @@ class JLCustomWatchfaceFragment : Fragment() {
             .show()
     }
 
-    /** Keeps the sample preview aligned with the V5 fields without changing the OTA payload. */
+    /** Keeps the sample preview aligned with the V5 configuration fields. */
     private fun setupPreviewListeners() {
         val watcher = object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -335,7 +335,14 @@ class JLCustomWatchfaceFragment : Fragment() {
                 }
                 Log.i(TAG, "install start files=${pack.files.size} elements=${pack.config.elementCount}")
                 // Do not report success after media upload alone: SDK success follows the A9 ACK.
-                BluetoothSDK.installWlCustomWatchfaceV5(pack.files, pack.config, object : WlMediaTransferCallback {
+                BluetoothSDK.installWlCustomWatchfaceV5(pack.files, pack.config, object : WlCustomWatchfaceCallback {
+                    private var backgroundNames = emptyList<String>()
+
+                    override fun onBackgroundNamesPrepared(names: List<String>) {
+                        backgroundNames = names
+                        Log.i(TAG, "install prepared background names=$names")
+                    }
+
                     override fun onReady() {
                         mainHandler.post { showStatus(getString(R.string.owf_installing)) }
                     }
@@ -346,8 +353,10 @@ class JLCustomWatchfaceFragment : Fragment() {
 
                     override fun onSuccess() {
                         mainHandler.post {
-                            Log.i(TAG, "install success")
-                            setBusy(false, getString(R.string.owf_install_ok))
+                            Log.i(TAG, "install success background names=$backgroundNames")
+                            val status = getString(R.string.owf_install_ok)
+                            val names = backgroundNames.joinToString(", ")
+                            setBusy(false, if (names.isEmpty()) status else "$status\n$names")
                         }
                     }
 

@@ -1,18 +1,28 @@
 package com.huawo.nt.sdkdemo.ui.features
 
 import android.app.Application
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.huawo.nt.sdkdemo.R
 import com.huawo.nt.sdkdemo.data.repository.BleRepository
 import com.huawo.nt.sdkdemo.util.LocaleHelper
+import com.huawo.nt.sdkdemo.util.awaitVoid
+import com.huawo.sdk.bluetoothsdk.BluetoothSDK
+import com.huawo.sdk.bluetoothsdk.interfaces.callback.RequestWorkoutSyncCallback
+import com.huawo.sdk.bluetoothsdk.wl.models.ActivityDataType
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Individual SDK examples: reads never delete, and explicit deletes do not depend on a previous read. */
 class JLDataSyncViewModel(
@@ -31,6 +41,7 @@ class JLDataSyncViewModel(
     private var targetMac: String? = null
     private var requestJob: Job? = null
     private var requestVersion = 0L
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     /** Store navigation context only; entering the page does not reconnect or issue a data command. */
     fun setTargetMac(mac: String?) {
@@ -46,6 +57,41 @@ class JLDataSyncViewModel(
     fun readSkinTemperature() = readData("getSkinTemperature", R.string.jl_data_skin) { repository.getSkinTemperature() }
     fun readBreaths() = readData("getBreaths", R.string.jl_data_breaths) { repository.getBreaths() }
     fun readWorkout() = readData("getWorkoutV2", R.string.jl_data_workout) { repository.getWorkoutV2() }
+    fun readRestingHeartRate() = readJieLiHistory(ActivityDataType.HEART_RES, R.string.jl_data_resting_heart)
+    fun readTrainingLoad() = readJieLiHistory(ActivityDataType.TRAINING_LOAD, R.string.jl_data_training_load)
+    fun readPai() = readJieLiHistory(ActivityDataType.PAI, R.string.jl_data_pai)
+
+    private fun readJieLiHistory(type: ActivityDataType, typeRes: Int) =
+        readData("getActivityDataV2(${type.name})", typeRes) { repository.readJieLiHistory(type) }
+
+    fun stopAndReadWorkout() = readData("stopWorkout → getWorkoutV2", R.string.jl_data_workout) {
+        val mac = repository.currentConnectedMac() ?: error(str(R.string.error_no_device_to_sync))
+        check(targetMac?.equals(mac, ignoreCase = true) != false) { str(R.string.jl_data_workout_device_changed) }
+        val ready = CompletableDeferred<Unit>()
+        val listener = object : RequestWorkoutSyncCallback() {
+            override fun request() {
+                // Resume after SDK dispatch returns so cleanup cannot modify its listener iteration.
+                mainHandler.post { ready.complete(Unit) }
+            }
+        }
+
+        // Register before STOP to retain a notification that arrives before its acknowledgement.
+        BluetoothSDK.addDeviceRequestWorkoutSyncListener(listener)
+        try {
+            awaitVoid("stopWorkout failed") { BluetoothSDK.stopWorkout(it) }
+            _uiState.update { it.copy(status = str(R.string.jl_data_wait_workout_ready)) }
+            val notified = withTimeoutOrNull(5_000L) { ready.await() } != null
+            Log.i(TAG, if (notified) "Workout detail trigger=0x16" else "Workout detail trigger=timeout (5000ms)")
+        } finally {
+            ready.cancel()
+            BluetoothSDK.removeDeviceRequestWorkoutSyncListener(listener)
+        }
+        currentCoroutineContext().ensureActive()
+        check(repository.isConnected() && mac.equals(repository.currentConnectedMac(), ignoreCase = true)) {
+            str(R.string.jl_data_workout_device_changed)
+        }
+        repository.getWorkoutV2()
+    }
 
     fun deleteStep() = deleteData("delSports", R.string.jl_data_step) { repository.deleteSports() }
     fun deleteHeartRate() = deleteData("delHeartrates", R.string.jl_data_heart) { repository.deleteHeartrates() }

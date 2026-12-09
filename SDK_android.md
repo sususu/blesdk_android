@@ -2,7 +2,7 @@
 
 **BluetoothSDK 版本**：2.5.4.130（当前 Demo 本地 AAR）
 
-**AI 扩展版本**：1.5.1.29（可选，见 §23）
+**AI 扩展版本**：1.5.1.30（可选，见 §23）
 
 **入口类**：`com.huawo.sdk.bluetoothsdk.BluetoothSDK`  
 **最低 Android 版本**：minSdk 24  
@@ -191,7 +191,7 @@ dependencies {
 | 瑞昱/阿波罗固件 OTA、WL 固件 OTA | **是** | 无需额外包 |
 | 思澈 ZIP 音乐推送、QJS 表盘推送 | **否** | `qjs-watchface` + 通常还需 `sifliezipsdk` / `siflicore` / `sifliwatchfacesdk`（见 [§14.5](#145-方案-c思澈sifli-ble-zip-推送需额外-aar)） |
 | 思澈固件 DFU OTA | **否** | `com.sifli:SifliDFU`（见 [§17.5](#175-方案-c思澈siflidfu-固件升级需额外依赖)） |
-| 无屏 AI 健康分析、洞察、身体状态、睡眠报告 | **否** | `ai-1.5.1.29.aar`、配套 AFlash / 表盘 / 杰理库及 OmniAgent Maven 依赖，见 §23.1 |
+| 无屏 AI 健康分析、洞察、身体状态、睡眠报告 | **否** | `ai-1.5.1.30.aar`、配套 AFlash / 表盘 / 杰理库及 OmniAgent Maven 依赖，见 §23.1 |
 
 > **音乐文件推送**见 [§14](#14-音乐文件推送)；**固件 OTA** 见 [§17](#17-ota-固件升级)。仅做 WL / 瑞昱基础蓝牙能力时无需 AI 扩展；需要 AI 分析时必须额外集成 §23 的依赖。
 
@@ -516,6 +516,18 @@ BluetoothSDK.removeBond(new RemoveBondCallback() {
 });
 ```
 
+#### 设备主动请求经典蓝牙连接（JT01）
+
+先完成 BLE 连接和绑定。Android 12 及以上需授予 `BLUETOOTH_CONNECT`。在 Demo 的「提醒监听（杰里）」点击「开始监听经典蓝牙连接请求」，再从设备触发请求。监听注册后等待设备通知。
+
+1. 使用 `BluetoothSDK.addDeviceRequestBtConnectListener(RequestBtConnectCallback)` 注册回调。SDK 收到 `0xD8` 事件中的 `0x17` 后先通过 `8003` 提交接收确认，再通知 App。该确认表示已收到请求，实际连接结果由后续回调返回。
+2. 在 `request()` 里记住当前 BLE 设备的 MAC，将操作投递到主线程。确认设备仍连接且已绑定，同一时间只处理一个请求。
+3. 检查当前 Android `BluetoothDevice.getBondState()`。未配对时调用 `BluetoothSDK.createBondForBtRequest(CreateBondCallback)`。正在配对时等待系统结果。已经配对时直接进入下一步。
+4. 再确认 BLE 设备仍是同一台，且系统状态是 `BOND_BONDED`。调用带回调的 `BluetoothSDK.connectProfiles(BoolCallback)`。SDK 在 HFP 和 A2DP 都已连接后调用 `onSuccess()`，失败调用 `onFail(code)`。
+5. 停止监听时使用 `BluetoothSDK.removeDeviceRequestBtConnectListener(callback)` 移除原实例。取消本地等待或开始解绑时，调用 `BluetoothSDK.cancelPendingBtConnectRequest()` 取消待处理的请求。已提交给 Android 系统的配对或连接仍可能完成。
+
+Demo 在停止按钮或页面视图销毁时清理本组监听和待处理请求，系统配对界面暂时遮挡 Demo 时仍能继续等待。结果区显示收到请求、配对等待超时、连接成功或失败码。完整调用见 `ReminderListenerViewModel.startBtRequestListening()` 和 `handleBtRequest()`。
+
 ### 6.2 设备绑定
 
 标准绑定（多数机型）：
@@ -814,6 +826,8 @@ BluetoothSDK.getActivityDataV2(
 | `BREATHS` | 呼吸频率 | `onBreaths(List<Breaths>)` |
 | `SKIN_TEMPERATURE` | 皮肤温度 | `onSkinTemperatures(List<SkinTemperature>)` |
 | `HEART_RES` | 静息心率 | `onHeartrates(List<Heartrate>)`；复用心率模型及 `resting` 字段 |
+| `TRAINING_LOAD` | 训练负荷 | `onTrainingLoads(List<TrainingLoad>)`；序号、毫秒时间戳、原始负荷值 |
+| `PAI` | 无屏 PAI | `onPais(List<PAI>)`；毫秒时间戳、总值与各强度的分值和时长 |
 | `BODY_TEMPERATURE` | 体温枚举 | 当前批量管理器没有对应解析及业务回调，不能按已支持类型使用 |
 | `WORKOUTS` | 运动记录 | 当前批量管理器不解析、不回调；请使用 `getWorkoutV2` |
 | `AIRECORD` | AI 录音 | 当前批量管理器不解析、不回调；请使用 `getAiRecordDataV2` |
@@ -840,7 +854,8 @@ BluetoothSDK.getActivityDataV2(types, new ActivityDataCallback() {
     @Override public void onHrvs(List<Hrv> hrvList) { /* 独立的 HRV 数据 */ }
     @Override public void onBreaths(List<Breaths> list) { /* 呼吸频率，时间为毫秒 */ }
     @Override public void onSkinTemperatures(List<SkinTemperature> list) { /* 浮点摄氏度 */ }
-    @Override public void onPais(List<PAI> paiList) { /* V2 不回调 PAI */ }
+    @Override public void onPais(List<PAI> paiList) { /* 请求 PAI 时返回 */ }
+    @Override public void onTrainingLoads(List<TrainingLoad> list) { /* 请求 TRAINING_LOAD 时返回 */ }
 
     @Override
     public void onFail(ActivityDataType dataType, int code) {
@@ -853,14 +868,14 @@ BluetoothSDK.getActivityDataV2(types, new ActivityDataCallback() {
 
 回调边界：
 
-1. 已支持的九种类型（原六类加 `BREATHS`、`SKIN_TEMPERATURE`、`HEART_RES`）无数据时，SDK 回调该类型对应的空列表，并继续下一类型。
+1. 上表已支持的十一种类型无数据时，SDK 回调该类型对应的空列表，并继续下一类型。
 2. 当前只有 `HRV`、`STRESS`、`BLOOD_OXYGEN` 的头包或数据包请求失败时，会先回调 `onFail(ActivityDataType, code)`，再回调对应空列表，并继续下一类型。其余已支持类型失败时进入对应空列表回调；不能把空列表一律认定为“设备无记录”，也不能假定新增类型都会进入类型化或通用 `onFail`。
 3. 已支持类型发生数据解析异常时，SDK 回调该类型对应的空列表，并继续下一类型。
-4. `dataTypes` 为 `null` 或空数组时，不会使用默认类型；SDK 依次回调心率、HRV、压力、血氧、睡眠、步数、呼吸频率、皮肤温度八个空列表后直接返回。这里不额外为 `HEART_RES` 再回调一次心率。
+4. `dataTypes` 为 `null` 或空数组时，不会使用默认类型；SDK 依次回调心率、HRV、压力、血氧、睡眠、步数、呼吸频率、皮肤温度、训练负荷九个空列表后直接返回。`HEART_RES` 和 `PAI` 不额外回调。
 5. 当前没有“全部类型处理完成”的统一回调；如业务需要统一收尾，应按实际请求的已支持类型及顺序统计。`HEART_RATE` 和 `HEART_RES` 共享 `onHeartrates`，同时请求时不能只按回调方法名去重计数；失败空列表也不能用于判断请求来源。
 6. 该接口不自动判断或切换平台：杰理平台使用 `getActivityDataV2`，思澈平台使用 `getActivityData`。
 
-`HEART_RES` 需要调用方显式加入请求数组；普通 `getHeartRateV2()` 只请求 `HEART_RATE`，不会自动附加静息心率。当前 Demo 的“同步数据（杰里）”未请求 `HEART_RES`。`WORKOUTS`、`AIRECORD` 仍使用各自专用接口，不能因为枚举存在就视为批量同步已覆盖。
+`HEART_RES` 需要调用方显式加入请求数组；普通 `getHeartRateV2()` 只请求 `HEART_RATE`，不会自动附加静息心率。Demo 为 `HEART_RES`、`TRAINING_LOAD`、`PAI` 各提供一个读取按钮，每次只传一个类型并等待对应回调。`WORKOUTS`、`AIRECORD` 仍使用各自专用接口，不能因为枚举存在就视为批量同步已覆盖。
 
 ---
 
@@ -996,13 +1011,15 @@ for (Sleep sleep : sleepList) {
 
 #### 实体说明：`PAI`
 
-**含义**：Personal Activity Intelligence（个人活动智能指数）日/段统计。批量接口主要在**老协议** `getActivityData` 的 `onPais` 中出现；WL 批量 V2 中暂无 PAI。  
-**回调**：`onPais`  
-**删除**：`delPAIs`
+**含义**：Personal Activity Intelligence（个人活动智能指数）日/段统计。老协议 `getActivityData()` 和杰理无屏的 `getActivityDataV2([PAI], callback)` 均通过 `onPais` 返回。
+
+**回调**：`onPais`
+
+**删除接口**：老协议用 `delPAIs`，杰理无屏用 `delPAIsV2`。Demo 的无屏 PAI 示例只读取。
 
 | 字段 | 类型 | 单位 / 说明 |
 |------|------|-------------|
-| `time` | `long` | 时间（协议原始值经 `getTime()` 返回；对接时建议与样机核对是秒还是毫秒） |
+| `time` | `long` | 杰理 V2 回调为毫秒时间戳；旧协议返回原值 |
 | `totalValue` | `int` | PAI 总值 |
 | `lowValue` / `medialValue` / `highValue` | `int` | 低 / 中 / 高强度对应 PAI 分量 |
 | `lowDuration` / `medialDuration` / `highDuration` | `int` | 对应强度累计时长，单位 **秒** |
@@ -1100,7 +1117,7 @@ BluetoothSDK.getBreaths(new BreathsCallback() {
 
 新增类型的清理入口是 `delHrvV2(BoolCallback)`、`delSkinTemperature(BoolCallback)`、`delBreaths(BoolCallback)`。删除与读取分开；生产同步流程应先可靠保存，读取失败时不要自动删除。下方 Demo 的删除按钮是独立指令，不要求此前读取成功，也不由读取动作自动触发。
 
-当前 Demo 首页“同步数据（杰理）”只打开 `JLDataSyncFragment` 独立指令页，传递已选设备 MAC，不立即读取、删除或重连。页面采用卡片布局，18 个读取／删除按钮按三列排列，长文字保持字号换行，删除按钮标红；操作区与执行结果区分别滚动。其中九个读取按钮、九个删除按钮：原同步链八类数据的读／删接口保持不变，另补充 Workout 运动记录的独立读／删指令：
+当前 Demo 首页“同步数据（杰理）”只打开 `JLDataSyncFragment` 独立指令页，传递已选设备 MAC，不立即读取、删除或重连。页面采用卡片布局，十二个读取按钮、九个删除按钮和一个「结束运动并读取详情」按钮按三列排列，长文字保持字号换行，删除按钮标红；操作区与执行结果区分别滚动。单项读取和删除接口如下：
 
 ```text
 步数／活动：getStepV2          / delSports
@@ -1112,13 +1129,18 @@ HRV：      getHrvV2           / delHrvV2
 皮肤温度： getSkinTemperature / delSkinTemperature
 呼吸频率： getBreaths         / delBreaths
 运动记录： getWorkoutV2      / delWorkouts
+静息心率： getActivityDataV2([HEART_RES])     / 本页仅演示读取
+训练负荷： getActivityDataV2([TRAINING_LOAD]) / 本页仅演示读取
+无屏 PAI： getActivityDataV2([PAI])           / 本页仅演示读取
 ```
 
-18 个按钮分别调用 Repository 的单项接口封装，不串联其他数据类型，也不使用 §9.1 的批量接口。读取仅显示本次类型、条数和明细；返回空列表明确显示 0 条，读取成功或失败均不自动发送删除。删除只由相应按钮触发，不依赖上一次是否读取或是否返回非空列表；成功时展示对应删除指令已被设备确认，不自动回读或伪造剩余数量。删除会清理设备端对应类型的历史数据，生产 App 应在保存需要的数据后再删除。`delWorkouts()` 删除设备端全部 Workout 历史记录，不是删除某一条记录，也不是清理步数／活动摘要。
+单项读取和删除按钮分别调用 Repository 的对应接口封装，每次只处理一种数据。静息心率、训练负荷和无屏 PAI 使用 §9.1 的 V2 接口，每次只传一个类型。读取仅显示本次类型、条数和明细；返回空列表明确显示 0 条，读取成功或失败均不自动发送删除。删除只由相应按钮触发，不依赖上一次是否读取或是否返回非空列表；成功时展示对应删除指令已被设备确认，不自动回读或伪造剩余数量。删除会清理设备端对应类型的历史数据，生产 App 应在保存需要的数据后再删除。`delWorkouts()` 删除设备端全部 Workout 历史记录，不是删除某一条记录，也不是清理步数／活动摘要。「结束运动并读取详情」的调用流程见 §10.2。
 
 `JLDataSyncViewModel` 在每次实际操作前检查连接；未连接时按首页传入的已选 MAC 重连，缺少 MAC 或重连失败时不发送该数据指令。页面同时只处理一个操作，等待期间禁用全部指令按钮，开始操作清除上一结果。退出／ViewModel 清理时仅取消本页等待，以请求版本屏蔽迟到结果及旧任务的忙碌状态更新，不撤销已经排队或发送的 SDK 命令，也不清理全局 SDK 任务。日志保留接口、类型、重连、条数、成功／失败及原始错误码上下文。
 
-数据来自设备，不是本地模拟记录；保留现有模型的毫秒时间戳、浮点摄氏度及其他单位，不增加平台判断。新页结果不回写为首页“杰理同步完成”，不清空首页已有汇总；通用 `sync()`、其自动清理和首页底部汇总保持原行为。`getWorkoutV2()` 以 SDK 原始 `Workout` 模型展示运动记录及随回包提供的点列，和 `getStepV2()` 的步数／活动摘要分开；读取不自动删除，也不额外请求 `getWorkoutPoints()`。本页不读取 `HEART_RES` 或体温 `BODY_TEMPERATURE`；运动接口详见 §10。
+数据来自设备，不是本地模拟记录；保留现有模型的毫秒时间戳、浮点摄氏度及其他单位，不增加平台判断。新页结果不回写为首页“杰理同步完成”，不清空首页已有汇总；通用 `sync()`、其自动清理和首页底部汇总保持原行为。`getWorkoutV2()` 以 SDK 原始 `Workout` 模型展示运动记录及随回包提供的点列，和 `getStepV2()` 的步数／活动摘要分开；读取不自动删除，也不额外请求 `getWorkoutPoints()`。本页不读取体温 `BODY_TEMPERATURE`；运动接口详见 §10。
+
+当前交付 SDK 的杰理 V2 历史头包／详情使用 `0xBD`，响应校验同步使用 `0xBD`；皮肤温度、呼吸频率删除指令也已切换为 `0xBD`，其他删除类型仍沿用各自原指令。Demo 继续调用上述单项 API，不自行拼包，不增加平台判断或旧 `0xBE` 回退，需要使用匹配的设备固件。同名 `BluetoothSDK-2.5.4.130.aar` 不代表同一构建，替换交付包时应核对 API 与 SHA-256。
 
 ### 9.3 监测开关与告警
 
@@ -1174,8 +1196,11 @@ BluetoothSDK.setRespiratoryRateMonitorInterval(0, boolCallback);
 
 ```java
 // 以下变量由当前页面持有；注册与移除必须使用同一实例。
+HeartrateWithTimeCallback heartValues = (bpm, timeMs, resting) -> {
+    // 心率：次/分钟、设备毫秒时间戳、设备返回的静息标志。
+};
 IntValueWithTimeCallback intValues = (value, timeMs) -> {
-    // 心率、血氧、压力、HRV、呼吸频率：整数值 + 设备毫秒时间戳
+    // 血氧、压力、HRV、呼吸频率：整数值 + 设备毫秒时间戳。
 };
 FloatValueWithTimeCallback floatValues = (value, timeMs) -> {
     // 皮肤温度：浮点摄氏度 + 设备毫秒时间戳
@@ -1187,8 +1212,8 @@ NotProperlyWornCallback worn = new NotProperlyWornCallback() {
     @Override public void onAppear() { /* 提示正确佩戴，不显示测量完成 */ }
 };
 
-// 本例启动心率；皮肤温度只注册 floatValues，其余类型只注册 intValues。
-BluetoothSDK.addRealtimeIntWithTimeListener(intValues);
+// 本例启动心率；皮肤温度只注册 floatValues，其他四类只注册 intValues。
+BluetoothSDK.addRealtimeHeartrateWithTimeListener(heartValues);
 BluetoothSDK.addMonitorStateChangedCallback(stopped);
 BluetoothSDK.addNotProperlyWornCallback(worn);
 BluetoothSDK.startMonitoring(DataType.HeartRate, new BoolCallback() {
@@ -1200,14 +1225,18 @@ BluetoothSDK.startMonitoring(DataType.HeartRate, new BoolCallback() {
 BluetoothSDK.stopMonitoring(DataType.HeartRate, boolCallback);
 
 // 完成本次会话后再移除自身监听；不要调用 removeAll* 影响其他页面。
-BluetoothSDK.removeRealtimeIntWithTimeListener(intValues);
+BluetoothSDK.removeRealtimeHeartrateWithTimeListener(heartValues);
 BluetoothSDK.removeMonitorStateChangedCallback(stopped);
 BluetoothSDK.removeNotProperlyWornCallback(worn);
 // 皮肤温度对应 addRealtimeFloatWithTimeListener(floatValues)
 //              / removeRealtimeFloatWithTimeListener(floatValues)。
+// 血氧、压力、HRV、呼吸频率对应 addRealtimeIntWithTimeListener(intValues)
+//                         / removeRealtimeIntWithTimeListener(intValues)。
 ```
 
 上例是接口调用片段，停止与清理不是紧跟开始后立即执行。Demo 的会话顺序是：注册本次监听 → 发送开始指令 → 指令确认 → 接收读数 → 设备结束或主动停止 → 清理本次会话。同一时间只保留一个测量会话；带时间的数值回调不携带 `DataType`，不能同时开启多个类型后再根据回调自行猜测来源。UI 更新切回主线程，迟到回调按会话标识丢弃。
+
+`HeartrateWithTimeCallback` 包路径为 `com.huawo.sdk.bluetoothsdk.interfaces.callback.HeartrateWithTimeCallback`。当前无屏心率通知 `0x1D` 使用六字节数据：`bpm(1) + resting(1) + time(4)`，时间为小端秒值，SDK 已转换为毫秒；`resting` 由设备给出，不由 Demo 根据心率阈值推算。心率不再派发给通用整数监听，旧五字节心率格式会被 SDK 拒绝并记录长度错误。此变更需要配套固件，Demo 不增加平台判断或旧格式回退；其他测量类型的监听保持不变。
 
 - 开始成功只是指令确认，不是“测量完成”。数值、设备时间、佩戴异常和设备停止分别处理。
 - 明确拒绝开始时，Demo 保留原错误、清理本地会话并恢复开始按钮，不再追加停止命令。超时、发送或解析异常等不确定结果不能直接视为设备从未开始。
@@ -1311,6 +1340,17 @@ BluetoothSDK.addWorkoutStatusChangedCallback(new WorkoutStatusChangedCallback() 
 > 更细的开始/暂停/继续见实时数据里的 `WorkoutState`（`WorkoutRealtimeData.state`）。
 
 ---
+
+#### 杰理：结束运动后等待读取详情
+
+在设备上先开始一项运动，然后在「同步数据（杰理）」点击「结束运动并读取详情」。原「读取运动数据（Workout）」按钮可以直接查询历史记录。
+
+1. 调用 `BluetoothSDK.addDeviceRequestWorkoutSyncListener(listener)` 注册 `RequestWorkoutSyncCallback`，然后调用 `BluetoothSDK.stopWorkout(callback)`。先注册可接住早于结束应答到达的通知。
+2. SDK 将设备 `0xD8` 事件中的 `0x16` 送到 `listener.request()`。回调只投递一次就绪信号，等 SDK 分发结束后再取数或移除监听。
+3. 结束成功后最多等待 5 秒。已收到通知则立即继续，5 秒未收到也继续。两条路径汇合到同一次 `getWorkoutV2()` 调用，结果是设备返回的运动记录列表。
+4. 触发读取前用 `BluetoothSDK.removeDeviceRequestWorkoutSyncListener(listener)` 移除原实例，并核对仍连接同一台设备。结束失败或离开页面会取消等待并移除监听。读取结果展示在本页，清理设备历史记录仍由单独的删除按钮触发。
+
+Demo 用 `CompletableDeferred` 保存就绪信号、`withTimeoutOrNull(5_000L)` 等待，并在 `finally` 中清理监听。示例源码见 [JLDataSyncViewModel.kt](app/src/main/java/com/huawo/nt/sdkdemo/ui/features/JLDataSyncViewModel.kt) 的 `stopAndReadWorkout()`。
 
 ### 10.3 实体说明：`Workout`（运动摘要）
 
@@ -1726,30 +1766,32 @@ BluetoothSDK.removeReminderNotifyListener(reminderListener);
 
 `datas` 是附带字节，不承诺每种提醒都有相同字段布局或事件时间。Demo 展示原始数据与手机接收时间，最多保留最近 100 条；重复点击开始不重复注册，停止后丢弃旧会话已经排队的回调，页面停止时只移除本页监听。不要使用 `removeAllReminderNotifyListeners()` 清除其他模块订阅。
 
-同一页面另提供“开始运动识别监听／停止运动识别监听”，使用独立的 `WorkoutTypeRecognitionCallback`，不合并进 `ReminderNotifyCallback`：
+提醒监听与经典蓝牙连接请求监听可独立启停。提醒监听在 `onStop()` 移除本页回调，经典蓝牙连接请求监听在页面视图销毁时清理，见 §6.1。
+
+#### SDK 运动识别事件
+
+接入方可用独立的 `WorkoutTypeRecognitionCallback` 订阅运动识别事件。此处为 SDK 接口说明：
 
 ```java
 WorkoutTypeRecognitionCallback recognitionListener = new WorkoutTypeRecognitionCallback() {
     @Override public void onUpdate(int cate) {
         long receivedAtMs = System.currentTimeMillis(); // 手机接收时间；回调没有设备时间或附带数据。
-        // 展示 cate 原值及类别名称；投递到主线程后检查本组会话是否仍有效。
+        // 按产品需要处理 cate；更新界面时投递到主线程。
     }
 };
 BluetoothSDK.addWorkoutTypeRecognitionCallback(recognitionListener);
 
-// 独立停止或退出页面时，移除本页注册的同一个实例。
+// 不再需要监听时，移除注册时使用的同一个实例。
 BluetoothSDK.removeWorkoutTypeRecognitionCallback(recognitionListener);
 ```
 
-运动识别来自设备主动通知 TLV `0x1B`，SDK 检查数据非空后取第一个字节，调用 `onUpdate(int cate)`；提醒仍走 `0x1C`。注册／移除运动识别回调仅操作本地订阅，不发送设备自动识别开关、历史查询或启动运动命令，也不补发此前事件。页面不增加平台判断，不照搬生产 App 的识别弹窗、提醒偏好或启动运动业务。
+运动识别来自设备主动通知 TLV `0x1B`，SDK 检查数据非空后取第一个字节，调用 `onUpdate(int cate)`。注册／移除只影响本地订阅。设备运动自识别开关见 §11.8。
 
 类别展示沿用当前 HaWoFit 的映射：`1` 步行、`2` 跑步、`3` 骑行（这三类均为室内／室外候选），`4` 椭圆机、`5` 划船机。`cate` 不是 `WorkoutType` 枚举值，不能直接用该枚举转换；未知类别仍展示原始整数值。
 
-两组监听可以同时开启，分别维护回调实例及会话版本；停止其中一组不影响另一组，状态区同时显示两组状态。事件列表按来源区分设备提醒与运动识别，合计保留最近 100 条；停止／重新开启后屏蔽本组旧回调，`onStop()`／`onCleared()` 只移除本页拥有的两组实例，不调用 `removeAllWorkoutTypeRecognitionCallback()` 或清除其他模块的提醒监听。注册、移除失败保留接口上下文并记录日志；移除失败保留原实例供重试停止。本页采用状态、功能操作、执行结果卡片，四个监听按钮按三列排列，长文字保持字号换行；两组订阅及事件内容保持原样。设备运动自识别开关直接在“闹钟与提醒（杰里）”页面的自动识别分组操作，见 §11.8。
-
 ### 11.8 运动自识别开关（杰里）
 
-“闹钟与提醒（杰里）”页面的自动识别锻炼分组直接提供“读取运动自识别开关／开启运动自识别／关闭运动自识别”三个按钮，不跳转详情页。按钮实际调用 SDK，设置分别使用固定参数 `true`／`false`；读取和设置互不串联，不自动回读，不增加平台判断。“提醒监听（杰里）”页面只处理事件订阅，自动监测页不放置这三个按钮。
+“闹钟与提醒（杰里）”页面的自动识别锻炼分组直接提供“读取运动自识别开关／开启运动自识别／关闭运动自识别”三个按钮，不跳转详情页。按钮实际调用 SDK，设置分别使用固定参数 `true`／`false`；读取和设置互不串联，不自动回读，不增加平台判断。
 
 ```java
 BluetoothSDK.getAutoDetectWorkoutsSwitch(new BoolValueCallback() {
@@ -1897,6 +1939,8 @@ import com.huawo.sdk.bluetoothsdk.wl.models.V5CustomWatchfaceConfig;
 List<File> resourceFiles = ...;
 // resourceFiles 示例顺序：pw, bg1, bg2...
 // 这些文件必须是按 WL V5 固件协议转换后的资源文件，不是普通 jpg/png 原图。
+// 当前配套固件使用 BmpConvert.TYPE_707N_ARGB_NO_PACK
+// 和 ConvertParam.FORMAT_ARGB_8888；Demo 自定义与 AI 表盘转换保持一致。
 
 List<MediaFileInfo> files = new ArrayList<>();
 for (File file : resourceFiles) {
@@ -1952,6 +1996,37 @@ WL 在线表盘 / WL 自定义表盘共用 WL 传输通道，已有传输进行�
 ```
 
 
+
+#### 杰理背景编号
+
+当前 Demo 随附的 `BluetoothSDK-2.5.4.130.aar` 已包含 `WlCustomWatchfaceCallback`。示例在安装成功后显示本次背景编号。设备需要使用支持 `JL_N` 命名的配套固件。
+
+- 继续按 `pw`、背景 1、背景 2…的顺序传入资源，`bgCount` 不包含 `pw`。SDK 统一改写背景的发送名，不修改手机上的文件名。
+- SDK 每次安装都按本批背景顺序从 `JL_1` 开始命名，不记录或累加历史编号。`pw` 不占号，接入方不用取号，单批最多 99 张背景。例如连续安装两张和一张背景，分别使用 `pw、JL_1、JL_2` 和 `pw、JL_1`。
+- 如需本地回显，用下列回调替换原示例的 `WlMediaTransferCallback`。名称列表按输入背景顺序排列，不包含 `pw`，且在发送前于调用线程返回。收到 `onSuccess()` 才表示 `A9` 确认成功，此时再保存名称与各自图片的映射。
+
+```java
+import com.huawo.sdk.bluetoothsdk.wl.watch.WlCustomWatchfaceCallback;
+
+BluetoothSDK.installWlCustomWatchfaceV5(files, config, new WlCustomWatchfaceCallback() {
+    private List<String> backgroundNames;
+
+    @Override public void onBackgroundNamesPrepared(List<String> names) {
+        backgroundNames = names;
+    }
+    @Override public void onReady() { }
+    @Override public void onProgress(float progress) { }
+    @Override public void onSuccess() {
+        // backgroundNames.get(i) 对应本次输入的第 i 张背景（从 0 开始）。
+        // 使用接入方自己的数据库，按顺序保存各名称及对应的预览。
+    }
+    @Override public void onFail(int code, String message) {
+        // 不把本次名称标为已安装。
+    }
+});
+```
+
+固件查询当前表盘返回 `JL_N` 后，APP 用完整名称查找自己的预览记录。旧回调仍可安装，但不会收到名称列表。
 
 思澈 QJS 推送：
 
@@ -3203,7 +3278,7 @@ private void syncEnvironmentAndEndBind() {
 
 ## 23. AI 分析（无屏 Demo）
 
-主页面统一为一个“AI”入口，打开卡片菜单：“使用指引”“AI DEMO”，以及“AI 分析”分组下的运动健康分析、AI 洞察、身体状态及 AI 睡眠（天／周／月）六个入口；按钮按三列排列，长文字保持字号换行。使用指引保留完整的原集成说明。AI DEMO 采用独立卡片布局，保留设备 ID、录音模式、平台 Spinner、尺寸、原有操作按钮和图片预览，日志默认收起、可展开；复用原 `AiWatchfaceFragment` 的初始化／录音／表盘流程，不改变表盘 Tab 原布局，也不把平台选择改成仅杰理的开关。每个分析入口通过参数选择对应报告，复用 `AiAnalysisFragment`，以状态、参数配置、功能操作和执行结果卡片展示，保留原说明文字、三项身份配置、重新初始化按钮及本次功能的请求按钮。健康输入为固定模拟数据，实际调用 AI SDK 和云端服务；不是本地伪造报告，不自动读取设备健康数据，也不把结果下发手表或写入数据库。
+主页面统一为一个“AI”入口，打开卡片菜单：“使用指引”“AI DEMO”，以及“AI 分析”分组下的运动健康分析、AI 洞察、身体状态及 AI 睡眠日报四个入口；按钮按三列排列，长文字保持字号换行。使用指引保留完整的原集成说明。AI DEMO 采用独立卡片布局，保留设备 ID、录音模式、平台 Spinner、尺寸、原有操作按钮和图片预览，日志默认收起、可展开；复用原 `AiWatchfaceFragment` 的初始化／录音／表盘流程，不改变表盘 Tab 原布局，也不把平台选择改成仅杰理的开关。每个分析入口通过参数选择对应报告，复用 `AiAnalysisFragment`，以状态、参数配置、功能操作和执行结果卡片展示，保留原说明文字、三项身份配置、重新初始化按钮及本次功能的请求按钮。健康输入为固定模拟数据，实际调用 AI SDK 和云端服务；不是本地伪造报告，不自动读取设备健康数据，也不把结果下发手表或写入数据库。
 
 本章三类 OmniAgent 请求的参数含义、返回字段及分级参考厂商《[琦沃健康 SDK说明文档](https://adflash.feishu.cn/wiki/HYHnwANniiAKV6kdDUIczw18nm7)》（2026-10-14 核对），并说明当前 SDK 封装与 HaWoFit 解析规则。该厂商页面覆盖睡眠、运动洞察和身体状况；运动健康报告的字段转换另以当前 `AFlashHealthAnalysisHandler`／`HealthAnalysisResult` 实现为依据。示例 JSON 用于说明结构，不是实际服务调用结果。
 
@@ -3211,7 +3286,7 @@ private void syncEnvironmentAndEndBind() {
 
 ### 23.1 依赖与权限
 
-当前 Demo 的本地交付版本为 `BluetoothSDK-2.5.4.130.aar` 和 `ai-1.5.1.29.aar`。AI 包是独立扩展，并非 BluetoothSDK 内置能力；本地 AAR 不携带 Maven 的传递依赖描述，不能只复制一个 `ai-*.aar` 就认为集成完成。
+当前 Demo 的本地交付版本为 `BluetoothSDK-2.5.4.130.aar` 和 `ai-1.5.1.30.aar`。AI 包是独立扩展，并非 BluetoothSDK 内置能力；本地 AAR 不携带 Maven 的传递依赖描述，不能只复制一个 `ai-*.aar` 就认为集成完成。
 
 当前 Demo 的配套厂商包包括 `QW_release_V4.7.2.aar`（AFlash）、`qjs-watchface-15.0.16.aar`、`BmpConvert_V1.6.0_10608_qiwo.aar`、`jl_pack_resource_V1.0.0_10_qiwo.aar`，以及所需 `sifliezipsdk`／`siflicore`／`sifliwatchfacesdk`。这是 Demo 完整运行时清单中的 AI 相关部分，不声明为任意产品都可裁剪的最小依赖；`AiCenter` 共用表盘等类型，裁剪需核对厂商交付要求。
 
@@ -3256,7 +3331,7 @@ com.huawo.ai.AiCenter.getInstance().setApplication(this);
 
 ### 23.3 OmniAgent 页面初始化与就绪状态
 
-洞察、身体状态和日／周／月睡眠使用同一套 OmniAgent 初始化流程。AI 菜单只负责导航，不初始化或提交报告；Demo 在进入选定分析功能页时沿用页面初始化，收到成功回调后才启用当前页对应的 OmniAgent 报告按钮。每页使用自己的 `AiAnalysisViewModel`，原有忙碌／就绪状态收集逻辑继续控制输入框、初始化按钮和报告按钮，通用卡片渲染不覆盖鉴权未就绪时的禁用状态。点击报告按钮只提交当前报告，不重复执行初始化。运动健康分析仍保留 §23.4 的独立 AFlash 点击初始化。
+洞察、身体状态和睡眠日报使用同一套 OmniAgent 初始化流程。AI 菜单只负责导航，不初始化或提交报告；Demo 在进入选定分析功能页时沿用页面初始化，收到成功回调后才启用当前页对应的 OmniAgent 报告按钮。每页使用自己的 `AiAnalysisViewModel`，原有忙碌／就绪状态收集逻辑继续控制输入框、初始化按钮和报告按钮，通用卡片渲染不覆盖鉴权未就绪时的禁用状态。点击报告按钮只提交当前报告，不重复执行初始化。运动健康分析仍保留 §23.4 的独立 AFlash 点击初始化。
 
 以下是 SDK 初始化调用片段。`isCurrent` 由页面以配置快照和会话版本实现；退出或修改 DeviceId／渠道／AppKey 后必须使旧请求失效，不能让迟到回调恢复旧配置的按钮。
 
@@ -3308,7 +3383,7 @@ fun initializeOmniForAnalysis(
 
 ### 23.4 运动健康分析（AFlash）
 
-运动健康分析走 `AFlashScreenlessHealthAnalysisHandler`，不是上述 OmniAgent 五项报告。App 直接提供 `HealthData`；不用 `registerAppHealthAnalysisRequest()` 等待设备推送，也不发起设备健康读取命令。
+运动健康分析走 `AFlashScreenlessHealthAnalysisHandler`，不是上述 OmniAgent 报告。App 直接提供 `HealthData`；不用 `registerAppHealthAnalysisRequest()` 等待设备推送，也不发起设备健康读取命令。
 
 初始化仍沿用当前 Demo 的 `initializeHealth()`：点击运动健康分析后调用 `AiCenter.init(context, false)`、设置 `AiDeviceInfo`，并使用 AFlash 的完成回调确认初始化。`setDeviceInfo()` 内部已经会触发 AFlash 初始化，而当前 Demo 仍额外调用一次 `AFlash.initialize()` 等待确认，因此该路径存在重复初始化；本次未修改 SDK／AAR，不宣称此问题已解决，也不把这两次调用推广为所有产品的推荐初始化方式。当前 SDK 没有公开 `setDeviceInfo()` 的成功回调，不能把该方法返回视为授权完成。
 
@@ -3352,7 +3427,7 @@ healthOperation.start(sample)
 
 | SDK 入参字段 | 类型 | 含义与单位 | 当前示例 |
 |---|---|---|---|
-| `gender` | `int` | SDK 性别编码，例如 `Gender.Female.getValue()`；`0` 男、`1` 女、`2` 未知 | `1` |
+| `gender` | `int` | 设备编码 `0` 男、`1` 女、`2` 未知。SDK 上报时转换为 `1` 男、`2` 女，未知值省略 | `1` |
 | `age` | `int` | 年龄，岁 | `30` |
 | `weight` | `int` | 以 0.1 kg 存储；`700` 表示 70 kg | `700` |
 | `height` | `int` | 身高，cm | `175` |
@@ -3372,7 +3447,7 @@ healthOperation.start(sample)
 | `sleep` | `int` | 当日睡眠总分钟数，不是小时数或秒数 | `sleep`，转为字符串 |
 | `PAI` | `int` | 当日 PAI 数值，使用 `setPAI()` | `pai`，转为字符串 |
 
-SDK 转换时始终加入每行的 `day`、`gender`、`age`、带单位的 `weight`／`height`。`step`、`sleep`、`PAI` 只有大于零才加入；心率、血氧、压力各自的最小／最大／平均值必须全部大于零，才加入该组三值字符串；血压对象非空才加入对应字段。未提供的字段会被省略，不能把这里的行为套用成 OmniAgent 输入序列的补零规则。
+SDK 转换时始终加入每行的 `day`、`age`、带单位的 `weight`／`height`，性别按上表转换。`step`、`sleep`、`PAI` 只有大于零才加入；心率、血氧、压力各自的最小／最大／平均值必须全部大于零，才加入该组三值字符串；血压对象非空才加入对应字段。未提供的字段会被省略，不能把这里的行为套用成 OmniAgent 输入序列的补零规则。
 
 SDK 最终发送结构示意（仅展示一天；完整列表由调用方提供）：
 
@@ -3381,7 +3456,7 @@ SDK 最终发送结构示意（仅展示一天；完整列表由调用方提供�
   "analysisType": 1,
   "data": [{
     "day": "2026-10-14",
-    "gender": 1,
+    "gender": 2,
     "age": 30,
     "weight": "70.0kg",
     "height": "175cm",
@@ -3443,7 +3518,7 @@ Demo 用 Gson 展示这个业务模型时，顶层字段为 `step`、`heartRate`
 |---|---|---|
 | `context` | `Context` | 传 Application Context；SDK 也会保存其 Application Context |
 | `request` | `AiInsightRequest` / `AiBodyStatusRequest` / `AiSleepRequest` | 本次身份与数据快照，字段分别见本节及 §23.6 |
-| `callback` | 对应 Handler 的 `Callback` | `onSuccess(String json)` 返回完整文本；`onFailure(int code, String message)` 返回错误，不是统一 HTTP `code/data` 包装 |
+| `callback` | 对应 Handler 的 `Callback` | `onSuccess(String json)` 返回完整文本；`onFailure(int code, String message, boolean fromAgent)` 返回错误码、文案及来源 |
 | `logger` | `com.huawo.ai.logger.ILog` | 可选的四参数重载，用于记录本次请求日志；三参数重载无需传入 |
 | 方法返回值 | 对应 `AFlash*ReportHandler` | 本次操作对象，用于 `cancel()`；不是报告内容，不能把方法返回当成生成成功 |
 
@@ -3509,7 +3584,7 @@ val insightOperation = AiCenter.getInstance().generateInsightReport(
     com.huawo.ai.handler.model.AiInsightRequest(deviceId, insightJson),
     object : com.huawo.ai.handler.impl.AFlashInsightReportHandler.Callback {
         override fun onSuccess(json: String) { /* 展示返回正文，不重格式化返回的时间文字 */ }
-        override fun onFailure(code: Int, message: String?) { /* 展示 code 与 message */ }
+        override fun onFailure(code: Int, message: String?, fromAgent: Boolean) { /* 见错误处理说明 */ }
     },
 )
 // 只取消本次请求：insightOperation.cancel()。
@@ -3593,7 +3668,7 @@ val bodyOperation = AiCenter.getInstance().generateBodyStatusReport(
     com.huawo.ai.handler.model.AiBodyStatusRequest(deviceId, bodyArrayJson),
     object : com.huawo.ai.handler.impl.AFlashBodyStatusReportHandler.Callback {
         override fun onSuccess(json: String) { /* 展示真实返回 */ }
-        override fun onFailure(code: Int, message: String?) { /* 保留原始错误 */ }
+        override fun onFailure(code: Int, message: String?, fromAgent: Boolean) { /* 见错误处理说明 */ }
     },
 )
 // 只取消本次请求：bodyOperation.cancel()。
@@ -3625,101 +3700,37 @@ HaWoFit 的 `reportField()` 兼容字段大小写，优先匹配其小写键，�
 
 厂商同时给出输入指标的参考分级：压力 `0..29` 放松、`30..59` 正常、`60..79` 中等、`80..100` 偏高；睡眠质量 `>=90` 良好、低于 `90` 可提升。这些是该 AI 服务的分级口径，不是 BLE 指令应答码，也不要求客户端根据它们自行生成服务端的分析正文。
 
-### 23.6 AI 睡眠（日／周／月）
-
-日、周、月都使用 `AiSleepRequest` 和 `generateSleepReport()`，通过 `dimension`（`DAY`／`WEEK`／`MONTH`）选择对应智能体，不是先生成日报再由 App 拼成周报或月报。
+### 23.6 AI 睡眠日报
 
 #### 23.6.1 SDK 参数与实际上传字段
 
-完整构造函数为 `AiSleepRequest(String deviceId, String dimension, String date, String sleep_h, String getUp_h, boolean is24Hour)`。
+使用 `AiSleepRequest(deviceId, "DAY", records, is24Hour)` 调用 `AiCenter.generateSleepReport()`。旧的字符串构造器不包含阶段数据，提交时会被 SDK 拒绝。Demo 入口仅提供日报，传入按起床日期倒序排列的近七晚模拟记录。SDK 将 `records` 序列化为 UTF-8 JSON 数组，`deviceId`、`dimension` 和 `is24Hour` 保留在请求模型中。设备 ID 必须与已初始化的 OmniAgent 身份一致。
 
-| SDK 参数 | 类型 | 用途 / 范围 | 是否进入业务 JSON |
-|---|---|---|---|
-| `deviceId` | `String` | 非空，必须与 OmniAgent 已初始化身份一致 | 否，用于 SDK 身份检查 |
-| `dimension` | `String` | `DAY`／`WEEK`／`MONTH`；区分日／周／月智能体 | 否，用于选择智能体 |
-| `is24Hour` | `boolean` | `true` 使用 24 小时制智能体，`false` 使用 12 小时制智能体 | 否，用于选择智能体 |
-| `date` | `String` | 日日期或倒序日期范围，不能为空 | 是 |
-| `sleep_h` | `String` | 入睡时刻或按日期排列的多日时刻字符串，不能为空 | 是 |
-| `getUp_h` | `String` | 起床时刻或对应多日时刻字符串，不能为空 | 是 |
+- 每条 `DayRecord` 包含起床日期 `date`（`yyyy-MM-dd`）、完整的入睡时间 `sleep_h` 与起床时间 `getUp_h`。
+- `deep_sleep`、`light_sleep`、`rem_sleep`、`awake_minutes` 是分钟数，`awakening_count` 是清醒次数。上传时保持 JSON 数值类型。
+- `stages` 至少包含一项。阶段名为 `deep`、`light`、`rem`、`awake`，各项带完整的 `start` 和 `end` 时间。跨午夜时填写各自实际日期。
 
-四参数简化构造函数默认 `dimension=DAY`、`is24Hour=true`；五参数构造函数包含 `dimension`，默认 `is24Hour=true`。如需 12 小时制，使用六参数构造明确传 `false`，不能只在时间文字后加 AM／PM 而仍选择 24 小时制智能体。
+#### 23.6.2 调用示例
 
-SDK 实际发送给 Agent 的 `data` 是 UTF-8 JSON 数组文本，每次只含一个周期对象：`[{"date":"...","sleep_h":"...","getUp_h":"..."}]`。不要把完整 Java 请求模型再序列化一次发给厂商；`dimension`、`deviceId`、`is24Hour`、App 的 `hourFormat`／时区／数据库键均不是这个业务对象的字段。
-
-- `deviceId` 必须与 OmniAgent 已初始化身份一致。
-- 日日期为 `yyyy/MM/dd`；周／月为“最新日期-最早日期”，数据槽位同样按日期倒序。
-- `sleep_h` 与 `getUp_h` 是位置及数量一一对应的逗号分隔字符串，缺失日填 `0`。
-- `is24Hour=true` 对应 `HH:mm:ss`；`false` 对应 `hh:mm:ss AM/PM`。这是生成时冻结的格式及智能体选择参数，不在 App 显示阶段重解释服务器返回的时间字符串。
-- 当前 Demo 固定使用 24 小时制、日 1 个／周 7 个／月 30 个槽位，入睡 `23:00:00`、起床 `07:00:00`。月是最近 30 天的演示范围，不宣称是自然月或 SDK 自动补齐天数。
-
-厂商文档定义月报告使用自然月数据，例如 `2026/09/30-2026/09/01`；自然月应按实际日期数量构造槽位，不能把固定 30 项套到所有月份。当前 Demo 的滚动 30 天只是模拟入参示例，本次没有修改这段业务代码。SDK 只检查两个时间序列的数量相同，不检查它们是否覆盖 `date` 的每一天，也不替 App 决定自然周、自然月或跨夜归属。
-
-#### 23.6.2 12／24 小时制输入格式
-
-| 字段 | 24 小时制 | 12 小时制 | 单位及说明 |
-|---|---|---|---|
-| `date` | `2026/10/14` 或 `2026/10/14-2026/10/08` | 同 24 小时制 | 日期；时间制不改变日期格式和倒序规则 |
-| `sleep_h` | `23:00:00` | `11:00:00 PM` | 入睡时刻，多日用英文逗号分隔 |
-| `getUp_h` | `07:00:00` | `07:00:00 AM` | 起床时刻，位置与入睡序列一一对应 |
-
-Java／Kotlin 时间格式使用：日期 `yyyy/MM/dd`，24 小时制 `HH:mm:ss`，12 小时制 `hh:mm:ss a`（配合 `Locale.US` 固定英文 AM／PM）。厂商表格中的 `mm` 为文字格式说明；在 `SimpleDateFormat` 中月份必须大写 `MM`，分钟才使用小写 `mm`。
-
-24 小时制日输入示例：
-
-```json
-[{
-  "date": "2026/10/14",
-  "sleep_h": "23:00:00",
-  "getUp_h": "07:00:00"
-}]
-```
-
-相同睡眠的 12 小时制日输入示例（SDK 构造时还需 `is24Hour=false`）：
-
-```json
-[{
-  "date": "2026/10/14",
-  "sleep_h": "11:00:00 PM",
-  "getUp_h": "07:00:00 AM"
-}]
-```
-
-周输入保留七个日期槽位，缺失时入睡和起床两个序列的同一位置都填 `0`，不缩短序列。起床时刻早于入睡时刻可以表示跨午夜，不能简单认为数据顺序错误；具体日期归属由 App 在调用前整理。
+Demo 使用 24 小时制（`yyyy-MM-dd HH:mm:ss`）。如需 12 小时制，可用 `yyyy-MM-dd hh:mm:ss a` 整理时间并将 `is24Hour` 传为 `false`。当前 SDK 使用固定睡眠智能体。
 
 ```kotlin
-import com.huawo.ai.handler.model.AiSleepRequest
-
-// 同一次生成冻结日期基准，避免跨零点导致范围与槽位错位。
-val today = java.util.Calendar.getInstance()
-val format = java.text.SimpleDateFormat("yyyy/MM/dd", java.util.Locale.US)
-fun sampleSleep(dimension: String, days: Int): AiSleepRequest {
-    val oldest = (today.clone() as java.util.Calendar).apply {
-        add(java.util.Calendar.DAY_OF_YEAR, -(days - 1))
-    }
-    val date = if (days == 1) format.format(today.time)
-        else "${format.format(today.time)}-${format.format(oldest.time)}"
-    return AiSleepRequest(deviceId, dimension, date,
-        List(days) { "23:00:00" }.joinToString(","),
-        List(days) { "07:00:00" }.joinToString(","), true)
-}
-val dayRequest = sampleSleep("DAY", 1)
-val weekRequest = sampleSleep("WEEK", 7)
-val monthRequest = sampleSleep("MONTH", 30)
-
-// 本次只提交所点击维度的一个请求；以下以周为例。
-val sleepOperation = AiCenter.getInstance().generateSleepReport(
-    context.applicationContext, weekRequest,
+val operation = AiCenter.getInstance().generateSleepReport(
+    context.applicationContext,
+    AiSleepRequest(deviceId, "DAY", records, true),
     object : com.huawo.ai.handler.impl.AFlashSleepReportHandler.Callback {
-        override fun onSuccess(json: String) { /* 展示真实返回正文 */ }
-        override fun onFailure(code: Int, message: String?) { /* 展示错误码及说明 */ }
+        override fun onSuccess(json: String) { /* 展示实际报告 */ }
+        override fun onFailure(code: Int, message: String?, fromAgent: Boolean) {
+            /* 保留错误码并按下文规则展示文案 */
+        }
     },
 )
-// 只取消本次请求：sleepOperation.cancel()。
+// 页面退出时可调用 operation.cancel()。
 ```
 
 #### 23.6.3 返回字段与时间展示
 
-日、周、月报告使用相同的七个返回字段；不同维度改变分析周期，不改变 JSON 顶层结构。以下两份回包为自拟格式示例：
+以下为日报返回字段的格式示例，实际正文以服务回包为准。
 
 ```json
 {
@@ -3778,13 +3789,15 @@ SDK 回调线程不能默认当成 UI 线程。页面对初始化和生成分别
 
 SDK 的洞察／身体状态／睡眠 Handler 等待上限当前为 90 秒，运动健康分析 Handler 为 70 秒；Demo 另有初始化 30 秒和一次生成流程 120 秒上限，两层超时不能混为协议常量。鉴权失败、未初始化、设备身份变化、空输入、空返回和网络异常都要展示可定位信息，不能伪造成功报告。`OMNI_AGENT_NOT_INITIALIZED` 表示没有匹配的初始化状态，不表示 BLE 未连接。
 
+洞察、身体状态和睡眠通过 `onFailure(code, message, fromAgent)` 区分错误来源。Demo 对 `fromAgent=true` 使用 `DefaultOmniAgentErrorMessageProvider`，按 App 当前语言展示，同时保留原始错误码。`AiCenter.getOmniAgentErrorMessageForCode()` 优先使用 `setOmniAgentErrorMessageProvider()` 提供的非空文案，未设置或返回空文案时使用 SDK 内置资源。当前语音播报使用旧 AFlash TTS 链路，仍由原错误处理流程提供文案。
+
 厂商对睡眠、运动洞察、身体状态说明了每天一次生成、同一天再次点击返回第一次报告的规则。Demo 没有另加本地次数拦截或缓存，不意味着多次提交或修改输入一定会重新生成；具体计数及缓存口径以服务配置为准，不能把同日重复返回视为 SDK 忽略了新字段。
 
 厂商文档有“无数据时返回 0”的说明。请求中的缺失槽位 `"0"`、完整身体状态对象中的 `Rating=0`、兼容洞察分类 `remind=0` 和整份返回只有 `0` 是不同情况。如果实际收到 `0`／`"0"`，它不符合上述报告对象结构，App 应显示无有效报告或解析失败，不能为它补造标题、正文或正常等级。SDK 的 `onSuccess(String)` 只说明已取得文本，业务对象仍需 App 校验。
 
 三个 OmniAgent Handler 的 `cancel()` 会清理本次回调，不再交付业务结果。运动健康 Handler 在尚未完成时取消，会尝试以 `ErrorCode.CANCELED` 通知本次 `onResult` 后清理；Demo 已取消的协程会忽略这次通知。成功、失败和取消都不能被重复处理或覆盖已经切换的页面。
 
-当前 Demo 展示模拟入参与实际 SDK 结果，原始错误码／消息保留；不实现生产 App 的每日生成次数限制、数据库缓存、云端历史记录、自动补齐真实健康数据或医疗判断。本文示例是 SDK 调用说明，不把代码编译成功等同于真实渠道鉴权、设备能力或报告生成已验证。
+当前 Demo 展示模拟入参与实际 SDK 结果，保留原始错误码，Agent 错误使用 SDK 默认展示文案，其他错误沿用回调文案；不实现生产 App 的每日生成次数限制、数据库缓存、云端历史记录、自动补齐真实健康数据或医疗判断。本文示例是 SDK 调用说明，不把代码编译成功等同于真实渠道鉴权、设备能力或报告生成已验证。
 
 ---
 
