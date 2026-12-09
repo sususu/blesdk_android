@@ -51,7 +51,7 @@ It covers the full product flow used in production apps:
 | Alarms & reminders (JieLi) | Independent Home entry; alarm / custom-reminder read, add and delete, plus low-battery, vibration and workout auto-detection settings |
 | Automatic monitoring | Read / set heart-rate, SpO2, stress, skin-temperature and respiratory-rate monitoring |
 | Manual measurement (JieLi) | Start heart rate, SpO2, stress, HRV, respiratory rate or skin temperature; stop / retry stop with device callbacks |
-| Reminder listener (JieLi) | Independent reminder / workout-recognition start / stop subscriptions; display event source, category / payload and phone receive time |
+| Reminder listener (JieLi) | Independent reminder, workout-recognition, and device-requested classic Bluetooth connection examples |
 | AI analysis | Exercise / health analysis, insight, body status and daily sleep reports with fixed sample inputs and real SDK requests |
 | Notifications | Social switches, SMS push, call hang-up, contacts |
 | Music push | Local music pick → SPP or Sifli channel |
@@ -253,9 +253,9 @@ Six start buttons call the SDK for heart rate, SpO2, stress, HRV, respiratory ra
 
 ### Reminder listener (JieLi)
 
-The page uses status, actions and results cards. Its four independent device-reminder / workout-recognition start / stop buttons use the same three-column layout and fixed-size wrapping labels as the other redesigned pages. The two subscriptions can run together; stopping one does not stop the other. Reminder events retain their type and payload; workout recognition shows the raw category and its name (1 walking, 2 running, 3 cycling, 4 elliptical training, 5 rowing machine; unknown values remain visible). Both display the phone receive time and event source in a shared list of up to 100 recent events.
+The page provides independent start and stop controls for device reminders, workout recognition, and classic Bluetooth connection requests. Reminder events retain their type and payload. Workout recognition displays the raw category and its name. The result list displays the source and phone receive time for up to 100 recent events.
 
-Registration only subscribes to future events; it does not enable a device reminder / recognition switch or start a workout. Leaving the page removes both callback instances owned by this page, and old-session queued events are ignored independently. No platform check is added. See [SDK guide §11.7](./SDK_android.md#117-提醒监听杰里).
+Bind the JT01 device over BLE and tap **Start classic Bluetooth request listening**. When the watch requests a connection, the sample checks the Android bond state, calls `createBondForBtRequest()` if needed, then calls `connectProfiles(callback)` to confirm both HFP and A2DP. Stop listening to cancel pending work and remove the listener. See [SDK guide §6.1](./SDK_android.md#61-经典蓝牙配对部分机型需要) and [§11.7](./SDK_android.md#117-提醒监听杰里).
 
 ### AI Analysis
 

@@ -237,6 +237,15 @@
     <string name="manual_measure_resting_flag">静息标志：%1$s</string>
     <string name="manual_measure_no_value">本次未收到有效读数。</string>
     <string name="reminder_listener_start">开始提醒监听</string>
+    <string name="bt_request_start">开始监听经典蓝牙连接请求</string>
+    <string name="bt_request_stop">停止监听经典蓝牙连接请求</string>
+    <string name="bt_request_permission">请先授予蓝牙连接权限。</string>
+    <string name="bt_request_received">收到设备的经典蓝牙连接请求。Android 配对状态：%1$d</string>
+    <string name="bt_request_connected">HFP 和 A2DP 均已连接。</string>
+    <string name="bt_request_timeout">等待 Android 系统配对超时。</string>
+    <string name="bt_request_pairing_in_progress">另一项配对正在进行［%1$d］。</string>
+    <string name="bt_request_listening">经典蓝牙连接请求：监听中</string>
+    <string name="bt_request_stopped">经典蓝牙连接请求：已停止</string>
     <string name="reminder_listener_stop">停止提醒监听</string>
     <string name="reminder_listener_ready">分别开启提醒或运动识别监听，等待设备主动上报事件。</string>
     <string name="reminder_listener_listening">提醒监听：监听中</string>

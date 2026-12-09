@@ -516,6 +516,18 @@ BluetoothSDK.removeBond(new RemoveBondCallback() {
 });
 ```
 
+#### 设备主动请求经典蓝牙连接（JT01）
+
+先完成 BLE 连接和绑定。Android 12 及以上需授予 `BLUETOOTH_CONNECT`。在 Demo 的「提醒监听（杰里）」点击「开始监听经典蓝牙连接请求」，再从设备触发请求。监听注册后等待设备通知。
+
+1. 使用 `BluetoothSDK.addDeviceRequestBtConnectListener(RequestBtConnectCallback)` 注册回调。SDK 收到 `0xD8` 事件中的 `0x17` 后先通过 `8003` 提交接收确认，再通知 App。该确认表示已收到请求，实际连接结果由后续回调返回。
+2. 在 `request()` 里记住当前 BLE 设备的 MAC，将操作投递到主线程。确认设备仍连接且已绑定，同一时间只处理一个请求。
+3. 检查当前 Android `BluetoothDevice.getBondState()`。未配对时调用 `BluetoothSDK.createBondForBtRequest(CreateBondCallback)`。正在配对时等待系统结果。已经配对时直接进入下一步。
+4. 再确认 BLE 设备仍是同一台，且系统状态是 `BOND_BONDED`。调用带回调的 `BluetoothSDK.connectProfiles(BoolCallback)`。SDK 在 HFP 和 A2DP 都已连接后调用 `onSuccess()`，失败调用 `onFail(code)`。
+5. 停止监听时使用 `BluetoothSDK.removeDeviceRequestBtConnectListener(callback)` 移除原实例。取消本地等待或开始解绑时，调用 `BluetoothSDK.cancelPendingBtConnectRequest()` 取消待处理的请求。已提交给 Android 系统的配对或连接仍可能完成。
+
+Demo 在停止按钮或页面视图销毁时清理本组监听和待处理请求，系统配对界面暂时遮挡 Demo 时仍能继续等待。结果区显示收到请求、配对等待超时、连接成功或失败码。完整调用见 `ReminderListenerViewModel.startBtRequestListening()` 和 `handleBtRequest()`。
+
 ### 6.2 设备绑定
 
 标准绑定（多数机型）：
@@ -1754,11 +1766,11 @@ BluetoothSDK.removeWorkoutTypeRecognitionCallback(recognitionListener);
 
 类别展示沿用当前 HaWoFit 的映射：`1` 步行、`2` 跑步、`3` 骑行（这三类均为室内／室外候选），`4` 椭圆机、`5` 划船机。`cate` 不是 `WorkoutType` 枚举值，不能直接用该枚举转换；未知类别仍展示原始整数值。
 
-两组监听可以同时开启，分别维护回调实例及会话版本；停止其中一组不影响另一组，状态区同时显示两组状态。事件列表按来源区分设备提醒与运动识别，合计保留最近 100 条；停止／重新开启后屏蔽本组旧回调，`onStop()`／`onCleared()` 只移除本页拥有的两组实例，不调用 `removeAllWorkoutTypeRecognitionCallback()` 或清除其他模块的提醒监听。注册、移除失败保留接口上下文并记录日志；移除失败保留原实例供重试停止。本页采用状态、功能操作、执行结果卡片，四个监听按钮按三列排列，长文字保持字号换行；两组订阅及事件内容保持原样。设备运动自识别开关直接在“闹钟与提醒（杰里）”页面的自动识别分组操作，见 §11.8。
+三组监听可独立启停，状态区分别显示当前状态。执行结果保留最近 100 条事件，停止后忽略本组旧回调。提醒和运动识别在 `onStop()` 移除本页的回调实例。经典蓝牙请求在页面视图销毁时清理，调用顺序见 §6.1。设备运动自识别开关在「闹钟与提醒（杰里）」页面操作，见 §11.8。
 
 ### 11.8 运动自识别开关（杰里）
 
-“闹钟与提醒（杰里）”页面的自动识别锻炼分组直接提供“读取运动自识别开关／开启运动自识别／关闭运动自识别”三个按钮，不跳转详情页。按钮实际调用 SDK，设置分别使用固定参数 `true`／`false`；读取和设置互不串联，不自动回读，不增加平台判断。“提醒监听（杰里）”页面只处理事件订阅，自动监测页不放置这三个按钮。
+“闹钟与提醒（杰里）”页面的自动识别锻炼分组直接提供“读取运动自识别开关／开启运动自识别／关闭运动自识别”三个按钮，不跳转详情页。按钮实际调用 SDK，设置分别使用固定参数 `true`／`false`；读取和设置互不串联，不自动回读，不增加平台判断。“提醒监听（杰里）”页面提供独立的运动识别事件订阅。
 
 ```java
 BluetoothSDK.getAutoDetectWorkoutsSwitch(new BoolValueCallback() {

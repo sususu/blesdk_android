@@ -1,28 +1,46 @@
 package com.huawo.nt.sdkdemo.ui.features
 
+import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Application
+import android.bluetooth.BluetoothDevice
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import com.huawo.nt.sdkdemo.R
+import com.huawo.nt.sdkdemo.data.model.SdkException
 import com.huawo.nt.sdkdemo.data.repository.BleRepository
 import com.huawo.nt.sdkdemo.util.LocaleHelper
+import com.huawo.nt.sdkdemo.util.awaitCreateBond
+import com.huawo.nt.sdkdemo.util.awaitVoid
+import com.huawo.sdk.bluetoothsdk.BluetoothSDK
+import com.huawo.sdk.bluetoothsdk.error.ErrorCode
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.ReminderNotifyCallback
+import com.huawo.sdk.bluetoothsdk.interfaces.callback.RequestBtConnectCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.WorkoutTypeRecognitionCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.event.ReminderNotifyType
 import java.text.SimpleDateFormat
 import java.util.ArrayDeque
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 
 /**
- * 提醒与运动识别是两组独立订阅，设备自识别开关在自动监测页独立操作。
- * 分别保存监听版本；退出只清理本页订阅，不关闭设备开关或启动运动。
+ * 提醒、运动识别和经典蓝牙连接请求各自订阅，退出时移除本页拥有的实例。
  */
 class ReminderListenerViewModel(
     application: Application,
@@ -42,6 +60,9 @@ class ReminderListenerViewModel(
     private var workoutRecognitionListener: WorkoutTypeRecognitionCallback? = null
     private var workoutRecognitionSession = 0L
     private var workoutRecognitionListening = false
+    private var btRequestListener: RequestBtConnectCallback? = null
+    private var btRequestSession = 0L
+    private var btRequestJob: Job? = null
 
     private fun str(resId: Int, vararg args: Any): String =
         LocaleHelper.localizedContext(getApplication()).getString(resId, *args)
@@ -156,6 +177,107 @@ class ReminderListenerViewModel(
         }
     }
 
+    fun startBtRequestListening() {
+        if (btRequestListener != null) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ContextCompat.checkSelfPermission(getApplication<Application>(), Manifest.permission.BLUETOOTH_CONNECT) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            reportBtRequest(str(R.string.bt_request_permission))
+            return
+        }
+        val currentSession = ++btRequestSession
+        val callback = RequestBtConnectCallback {
+            val mac = repository.currentConnectedMac()
+            mainHandler.post {
+                if (currentSession == btRequestSession && btRequestJob?.isActive != true) {
+                    btRequestJob = viewModelScope.launch { handleBtRequest(mac) }
+                }
+            }
+        }
+        try {
+            BluetoothSDK.addDeviceRequestBtConnectListener(callback)
+            btRequestListener = callback
+            showListeningStatus()
+            Log.i(TAG, "0x17 listener registered")
+        } catch (error: Exception) {
+            btRequestSession++
+            showError("addDeviceRequestBtConnectListener", error)
+        }
+    }
+
+    fun stopBtRequestListening() {
+        val callback = btRequestListener ?: return
+        btRequestSession++
+        val job = btRequestJob
+        val requestInProgress = job?.isActive == true
+        job?.cancel()
+        btRequestJob = null
+        if (requestInProgress) BluetoothSDK.cancelPendingBtConnectRequest()
+        try {
+            BluetoothSDK.removeDeviceRequestBtConnectListener(callback)
+            btRequestListener = null
+            showListeningStatus()
+            Log.i(TAG, "0x17 listener removed")
+        } catch (error: Exception) {
+            showError("removeDeviceRequestBtConnectListener", error)
+        }
+    }
+
+    @SuppressLint("MissingPermission") // BLUETOOTH_CONNECT is checked before registration.
+    private suspend fun handleBtRequest(mac: String?) {
+        fun requireCurrentDevice(): BluetoothDevice {
+            val current = BluetoothSDK.getConnectedDevice()
+            if (!repository.isConnected() || !BluetoothSDK.isBind() ||
+                mac == null || !mac.equals(current?.mac, ignoreCase = true)
+            ) {
+                throw SdkException(ErrorCode.DISCONNECTED, "0x17: bound device disconnected or changed")
+            }
+            return current?.device ?: throw SdkException(ErrorCode.DISCONNECTED, "0x17: no Bluetooth device")
+        }
+
+        try {
+            val bondState = requireCurrentDevice().bondState
+            reportBtRequest(str(R.string.bt_request_received, bondState))
+            withTimeout(42_000L) {
+                when (bondState) {
+                    BluetoothDevice.BOND_NONE -> awaitCreateBond("createBondForBtRequest failed") {
+                        BluetoothSDK.createBondForBtRequest(it)
+                    }
+                    BluetoothDevice.BOND_BONDING -> {
+                        while (requireCurrentDevice().bondState == BluetoothDevice.BOND_BONDING) delay(1_000L)
+                    }
+                    BluetoothDevice.BOND_BONDED -> Unit
+                    else -> throw SdkException(ErrorCode.BOND_FAILED, "0x17: unexpected Android bond state $bondState")
+                }
+            }
+            // Pairing success alone is insufficient. Check the actual Android state and device identity.
+            if (requireCurrentDevice().bondState != BluetoothDevice.BOND_BONDED) {
+                throw SdkException(ErrorCode.BOND_FAILED, "0x17: Android bond not confirmed")
+            }
+            awaitVoid("connectProfiles failed") { BluetoothSDK.connectProfiles(it) }
+            requireCurrentDevice()
+            reportBtRequest(str(R.string.bt_request_connected))
+        } catch (_: TimeoutCancellationException) {
+            BluetoothSDK.cancelPendingBtConnectRequest()
+            reportBtRequest(str(R.string.bt_request_timeout))
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            if (error is SdkException && error.code == ErrorCode.BONDING) {
+                reportBtRequest(str(R.string.bt_request_pairing_in_progress, error.code))
+            } else {
+                Log.e(TAG, "0x17 request failed", error)
+                reportBtRequest(str(R.string.feature_failed, error.message.orEmpty()))
+            }
+        }
+    }
+
+    private fun reportBtRequest(message: String) {
+        Log.i(TAG, "0x17 $message")
+        appendEvent("${receivedTime(System.currentTimeMillis())} · 0x17 · $message")
+    }
+
     private fun receivedTime(receivedAtMs: Long): String =
         SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.getDefault()).format(Date(receivedAtMs))
 
@@ -183,7 +305,8 @@ class ReminderListenerViewModel(
             str(if (reminderListening) R.string.reminder_listener_listening else R.string.reminder_listener_stopped),
             str(if (workoutRecognitionListening) R.string.workout_recognition_listener_listening else R.string.workout_recognition_listener_stopped),
         )
-        _uiState.update { it.copy(status = status) }
+        val btStatus = str(if (btRequestListener != null) R.string.bt_request_listening else R.string.bt_request_stopped)
+        _uiState.update { it.copy(status = "$status\n$btStatus") }
     }
 
     private fun showError(api: String, error: Exception) {
@@ -196,6 +319,7 @@ class ReminderListenerViewModel(
     override fun onCleared() {
         stopListening("viewModelCleared")
         stopWorkoutRecognitionListening("viewModelCleared")
+        stopBtRequestListening()
         super.onCleared()
     }
 }
