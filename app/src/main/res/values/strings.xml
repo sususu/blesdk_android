@@ -31,6 +31,7 @@
     <string name="home_logs_empty">No logs yet</string>
     <string name="home_logs_clear">Clear</string>
     <string name="home_logs_count">%1$d</string>
+    <string name="home_device_id">Device ID: %1$s</string>
     <string name="home_scan_connect">Scan &amp; Connect</string>
     <string name="home_bind">Bind</string>
     <string name="home_disconnect">Disconnect</string>

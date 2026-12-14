@@ -31,6 +31,7 @@
     <string name="home_logs_empty">暂无日志</string>
     <string name="home_logs_clear">清空</string>
     <string name="home_logs_count">%1$d</string>
+    <string name="home_device_id">设备 ID：%1$s</string>
     <string name="home_scan_connect">扫描连接</string>
     <string name="home_bind">绑定</string>
     <string name="home_disconnect">断开</string>

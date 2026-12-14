@@ -122,6 +122,11 @@
                                 tools:text="AA:BB:CC:DD:EE:FF" />
 
                             <TextView
+                                android:id="@+id/device_id"
+                                style="@style/Widget.SDKDemo.Home.DeviceText"
+                                tools:text="Device ID: aabbccddeeff" />
+
+                            <TextView
                                 android:id="@+id/device_state"
                                 style="@style/Widget.SDKDemo.Home.DeviceText"
                                 tools:text="Bound" />

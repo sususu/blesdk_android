@@ -14,6 +14,7 @@ import com.huawo.nt.sdkdemo.util.LocaleHelper
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,6 +28,7 @@ data class HomeUiState(
     val phase: DevicePhase = DevicePhase.IDLE,
     val sdkVersion: String? = null,
     val device: BleDevice? = null,
+    val deviceId: String? = null,
     val bound: Boolean = false,
     val syncSummary: String = "",
     val busy: Boolean = false,
@@ -45,6 +47,7 @@ class HomeViewModel(
     private var manualDisconnect = false
     private var reconnecting = false
     private var reconnectJob: Job? = null
+    private var deviceIdJob: Job? = null
 
     init {
         bootstrap()
@@ -69,6 +72,7 @@ class HomeViewModel(
                         it.copy(
                             sdkVersion = ver,
                             device = device,
+                            deviceId = saved.deviceInfo?.id?.takeIf { id -> id.isNotBlank() },
                             bound = true,
                             phase = DevicePhase.BOUND,
                             status = str(
@@ -114,15 +118,11 @@ class HomeViewModel(
                     is ConnectionEvent.Connected -> {
                         reconnectJob?.cancel()
                         reconnecting = false
+                        if (!event.macAddress.isNullOrEmpty()) {
+                            showConnectedDevice(BleDevice(name = event.deviceName, macAddress = event.macAddress))
+                        }
                         _uiState.update { state ->
-                            val device =
-                                if (!event.macAddress.isNullOrEmpty()) {
-                                    BleDevice(name = event.deviceName, macAddress = event.macAddress)
-                                } else {
-                                    state.device
-                                }
                             state.copy(
-                                device = device,
                                 phase = if (state.bound) DevicePhase.BOUND else DevicePhase.CONNECTED,
                                 status = str(
                                     R.string.status_connected,
@@ -133,6 +133,8 @@ class HomeViewModel(
                         appendLog(str(R.string.log_conn_connected))
                     }
                     ConnectionEvent.Disconnected -> {
+                        deviceIdJob?.cancel()
+                        deviceIdJob = null
                         val state = _uiState.value
                         if (state.phase == DevicePhase.UNBINDING) return@collect
                         _uiState.update {
@@ -165,11 +167,32 @@ class HomeViewModel(
         }
     }
 
+    private fun showConnectedDevice(device: BleDevice) {
+        val mac = device.macAddress
+        val sameDevice = mac.equals(_uiState.value.device?.macAddress, ignoreCase = true)
+        _uiState.update { it.copy(device = device, deviceId = if (sameDevice) it.deviceId else null) }
+        // 扫描结果和连接事件可能来自同一次连接，只读取一次设备 ID。
+        if (sameDevice && deviceIdJob != null) return
+        deviceIdJob?.cancel()
+        deviceIdJob = viewModelScope.launch {
+            try {
+                val id = repository.getDeviceInfo().id?.takeIf { it.isNotBlank() }
+                if (!mac.equals(repository.currentConnectedMac(), ignoreCase = true)) return@launch
+                _uiState.update { it.copy(deviceId = id) }
+                if (id == null) appendLog("getDeviceInfo: empty device ID")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                appendLog("getDeviceInfo: ${e.message}")
+            }
+        }
+    }
+
     fun onDeviceConnected(device: BleDevice) {
         manualDisconnect = false
+        showConnectedDevice(device)
         _uiState.update {
             it.copy(
-                device = device,
                 phase = if (it.bound) DevicePhase.BOUND else DevicePhase.CONNECTED,
                 status = str(R.string.status_connected, device.name ?: device.macAddress),
             )
@@ -198,6 +221,7 @@ class HomeViewModel(
         _uiState.update {
             it.copy(
                 bound = true,
+                deviceId = deviceInfo?.id?.takeIf { id -> id.isNotBlank() } ?: it.deviceId,
                 phase = DevicePhase.BOUND,
                 status = str(R.string.status_bind_success),
                 busy = false,
@@ -219,10 +243,13 @@ class HomeViewModel(
     }
 
     fun onUnbindSuccess() {
+        deviceIdJob?.cancel()
+        deviceIdJob = null
         _uiState.update {
             it.copy(
                 bound = false,
                 device = null,
+                deviceId = null,
                 phase = DevicePhase.IDLE,
                 status = str(R.string.status_unbound),
                 syncSummary = "",
