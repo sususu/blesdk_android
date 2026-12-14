@@ -878,6 +878,15 @@
     <string name="jl_data_pai">无屏 PAI</string>
     <string name="jl_data_read_pai">读取无屏 PAI</string>
     <string name="jl_data_stop_and_read_workout">结束运动并读取详情</string>
+    <string name="jl_workout_controls">运动控制</string>
+    <string name="jl_workout_listen">开始监听运动启动请求</string>
+    <string name="jl_workout_unlisten">停止监听运动启动请求</string>
+    <string name="jl_workout_listening">等待手表发起运动启动请求（0x0E）</string>
+    <string name="jl_workout_stopped_listening">已停止监听运动启动请求</string>
+    <string name="jl_workout_duplicate">运动已在进行，已忽略重复请求</string>
+    <string name="jl_workout_requested">收到手表运动启动请求（0x0E）\n运动类型：%1$s（%2$d）\n上报间隔：1 秒</string>
+    <string name="jl_workout_starting">正在发送运动启动指令…</string>
+    <string name="jl_workout_started">设备已确认运动启动指令</string>
     <string name="jl_data_wait_workout_ready">等待运动详情就绪（最多 5 秒）…</string>
     <string name="jl_data_workout_device_changed">设备已断开或切换，请连接目标设备后再操作。</string>
     <string name="jl_data_delete_workout">删除运动数据（Workout）</string>

@@ -19,7 +19,6 @@ import com.huawo.nt.sdkdemo.R
 import com.huawo.nt.sdkdemo.databinding.FragmentJlAiWatchfaceBinding
 import com.huawo.sdk.bluetoothsdk.BluetoothSDK
 import com.huawo.sdk.bluetoothsdk.HwPlatformType
-import com.huawo.sdk.bluetoothsdk.interfaces.callback.StringValueCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.AppStatus
 import com.huawo.watchface.custom.SifliCustomWatchface
 
@@ -42,7 +41,6 @@ class JLAiWatchfaceFragment : Fragment(), AiEvent, IErrorMessageProvider {
         SpUtils.init(requireContext().applicationContext)
         binding.btnApply.setOnClickListener { applyDeviceInfo() }
         fetchDeviceId()
-        startAiCenter()
     }
 
     /** Initializes one explicit JIELI watch-recording session; it never infers another platform. */
@@ -71,8 +69,15 @@ class JLAiWatchfaceFragment : Fragment(), AiEvent, IErrorMessageProvider {
     }
 
     private fun applyDeviceInfo() {
-        if (!started) startAiCenter()
-        if (!started) return
+        if (binding.etDeviceId.text?.toString().validAiDeviceId() == null) {
+            fetchDeviceId()
+            return
+        }
+        if (!started) return startAiCenter()
+        if (BluetoothSDK.getConnectedDevice() == null) {
+            status(getString(R.string.ai_wf_need_connect))
+            return
+        }
         AiCenter.getInstance().setRecordFromDevice(true)
         AiCenter.getInstance().setDeviceInfo(buildDeviceInfo())
         AiCenter.getInstance().startWorking()
@@ -81,14 +86,7 @@ class JLAiWatchfaceFragment : Fragment(), AiEvent, IErrorMessageProvider {
     }
 
     private fun fetchDeviceId() {
-        BluetoothSDK.getDeviceID(object : StringValueCallback() {
-            override fun onSuccess(value: String?) {
-                mainHandler.post { if (!value.isNullOrBlank()) binding.etDeviceId.setText(value) }
-            }
-            override fun onFail(code: Int) {
-                append("getDeviceID failed code=$code")
-            }
-        })
+        fetchAiDeviceId(binding.etDeviceId, binding.btnApply, binding.tvStatus) { startAiCenter() }
     }
 
     /** Converts the form dimensions into the AI SDK contract and pins its platform to JIELI. */

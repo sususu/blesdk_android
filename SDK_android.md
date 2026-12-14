@@ -1117,7 +1117,7 @@ BluetoothSDK.getBreaths(new BreathsCallback() {
 
 新增类型的清理入口是 `delHrvV2(BoolCallback)`、`delSkinTemperature(BoolCallback)`、`delBreaths(BoolCallback)`。删除与读取分开；生产同步流程应先可靠保存，读取失败时不要自动删除。下方 Demo 的删除按钮是独立指令，不要求此前读取成功，也不由读取动作自动触发。
 
-当前 Demo 首页“同步数据（杰理）”只打开 `JLDataSyncFragment` 独立指令页，传递已选设备 MAC，不立即读取、删除或重连。页面采用卡片布局，十二个读取按钮、九个删除按钮和一个「结束运动并读取详情」按钮按三列排列，长文字保持字号换行，删除按钮标红；操作区与执行结果区分别滚动。单项读取和删除接口如下：
+首页「同步数据（杰理）」打开 `JLDataSyncFragment`，传递已选设备 MAC。页面包含十二个读取按钮和九个删除按钮，另设「运动控制」分组，提供开始监听、停止监听和「结束运动并读取详情」，见 §10.2。单项读取和删除接口如下：
 
 ```text
 步数／活动：getStepV2          / delSports
@@ -1302,7 +1302,7 @@ BluetoothSDK.getWorkoutRealtimeData(workoutRealtimeDataCallback);
 BluetoothSDK.addWorkoutRealtimeDataUpdatedListener(
         new WorkoutRealtimeDataUpdatedCallback() {
             @Override
-            public void onWorkoutRealtimeDataUpdated(WorkoutRealtimeData data) {
+            public void onUpdate(WorkoutRealtimeData data) {
                 WorkoutState st = data.getState();
                 int bpm = data.getBpm();
                 double lat = data.getLatitude();
@@ -1340,6 +1340,36 @@ BluetoothSDK.addWorkoutStatusChangedCallback(new WorkoutStatusChangedCallback() 
 > 更细的开始/暂停/继续见实时数据里的 `WorkoutState`（`WorkoutRealtimeData.state`）。
 
 ---
+
+#### JT01 手表请求 App 开始运动
+
+本示例使用从 `bluesdk_dev` 提交 `9e44ee61` 编译的 `BluetoothSDK-2.5.4.130.aar`，包含 `958f8070`。同名旧包可能缺少 `RequestWorkoutStartCallback`，请核对交付包。
+
+扫描并通过 BLE 连接手表后即可使用此示例，无需先绑定。在「同步数据（杰理）→ 运动控制」点击「开始监听运动启动请求」，保持页面在前台、屏幕亮起且已解锁，再从手表发起运动。SDK 从 `8004` 通道的 `0xD8` 通知解析 TLV 类型 `0x0E`，按小端读取两字节运动类型。START 使用单字节类型，因此 SDK 过滤大于 `0xFF`、`Default` 和 `Unknown` 的值。
+
+以下为接口调用片段。页面在主线程核对监听会话、BLE 连接及目标设备 MAC，并在指令执行中或已知运动进行中忽略重复请求。完整示例见 [JLDataSyncViewModel.kt](app/src/main/java/com/huawo/nt/sdkdemo/ui/features/JLDataSyncViewModel.kt)。
+
+```kotlin
+val listener = object : RequestWorkoutStartCallback() {
+    override fun request(workoutType: WorkoutType) {
+        // 在主线程完成上述检查后发送 START。
+        val param = SetWorkoutAction.SetWorkoutActionParam().apply {
+            action = WorkoutAction.START
+            type = workoutType
+            dataUpdateInterval = 1 // 秒
+        }
+        BluetoothSDK.setWorkoutAction(param, object : BoolCallback() {
+            override fun onSuccess() { /* 设备已确认 START */ }
+            override fun onFail(code: Int) { /* 显示运动类型和错误码 */ }
+        })
+    }
+}
+BluetoothSDK.addDeviceRequestWorkoutStartListener(listener)
+// 停止监听或页面退出时执行
+BluetoothSDK.removeDeviceRequestWorkoutStartListener(listener)
+```
+
+Demo 同时监听 `WorkoutStatusChangedCallback` 和 `WorkoutRealtimeDataUpdatedCallback`。收到 `WorkoutStatus.Stopped`、实时运动数据（`0xE4`）中的 `WorkoutState.STOPPED`，或主动结束成功后，允许下一次启动。停止监听时移除本页注册的三组回调，已开始的运动需单独结束。需要手机 GPS 轨迹时，接入方还需处理定位权限和系统定位服务。
 
 #### 杰理：结束运动后等待读取详情
 

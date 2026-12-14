@@ -878,6 +878,15 @@
     <string name="jl_data_pai">Screenless PAI</string>
     <string name="jl_data_read_pai">Read screenless PAI</string>
     <string name="jl_data_stop_and_read_workout">Stop workout and read details</string>
+    <string name="jl_workout_controls">Workout controls</string>
+    <string name="jl_workout_listen">Listen for workout start requests</string>
+    <string name="jl_workout_unlisten">Stop listening for workout starts</string>
+    <string name="jl_workout_listening">Waiting for a watch workout start request (0x0E)</string>
+    <string name="jl_workout_stopped_listening">Stopped listening for workout start requests</string>
+    <string name="jl_workout_duplicate">Workout already active. Duplicate request ignored.</string>
+    <string name="jl_workout_requested">Watch requested a workout (0x0E)\nType: %1$s (%2$d)\nUpdate interval: 1 second</string>
+    <string name="jl_workout_starting">Sending workout start command…</string>
+    <string name="jl_workout_started">Device acknowledged workout start</string>
     <string name="jl_data_wait_workout_ready">Waiting for workout details (up to 5 seconds)…</string>
     <string name="jl_data_workout_device_changed">The device disconnected or changed. Connect the target device and try again.</string>
     <string name="jl_data_delete_workout">Delete workout records</string>
