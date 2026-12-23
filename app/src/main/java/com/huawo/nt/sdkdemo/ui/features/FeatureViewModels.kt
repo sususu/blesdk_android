@@ -120,6 +120,35 @@ class AlarmsViewModel(
         str(R.string.reminders_drink_ok)
     }
 
+    fun getDrinkWaterRecords() = runAction(R.string.drink_water_records_getting) {
+        val (goal, records) = repository.getAllDrinkWaterRecords()
+        val goalText = if (goal == null) {
+            str(R.string.drink_water_goal_missing)
+        } else {
+            str(
+                R.string.drink_water_goal_value,
+                goal.totalIntake,
+                goal.totalGoal,
+                goal.baseGoal,
+                goal.exerciseGoal,
+            )
+        }
+        val recordText = if (records.isEmpty()) {
+            str(R.string.drink_water_records_empty)
+        } else {
+            records.joinToString("\n") { record ->
+                str(
+                    R.string.drink_water_record_item,
+                    record.id,
+                    record.drinkType?.name ?: "Unknown",
+                    record.amount,
+                    record.time,
+                )
+            }
+        }
+        goalText + "\n" + recordText
+    }
+
     fun setWashHand() = runAction(R.string.reminders_setting) {
         repository.setWashHandReminder(repository.createDemoWashHandReminder())
         str(R.string.reminders_wash_ok)

@@ -165,6 +165,7 @@ class AlarmsFragment : BaseFeatureFragment() {
         addActionButton(actions, R.string.reminders_get_sedentary) { viewModel.getSedentary() }
         addActionButton(actions, R.string.reminders_set_sedentary) { viewModel.setSedentary() }
         addActionButton(actions, R.string.reminders_set_drink) { viewModel.setDrinkWater() }
+        addActionButton(actions, R.string.drink_water_records_get) { viewModel.getDrinkWaterRecords() }
         addActionButton(actions, R.string.reminders_set_wash) { viewModel.setWashHand() }
     }
 }

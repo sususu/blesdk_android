@@ -18,10 +18,13 @@ class ReminderListenerFragment : BaseFeatureFragment() {
         addActionButton(actions, R.string.reminder_listener_stop) { viewModel.stopListening() }
         addActionButton(actions, R.string.bt_request_start) { viewModel.startBtRequestListening() }
         addActionButton(actions, R.string.bt_request_stop) { viewModel.stopBtRequestListening() }
+        addActionButton(actions, R.string.workout_start_request_start) { viewModel.startWorkoutStartListening() }
+        addActionButton(actions, R.string.workout_start_request_stop) { viewModel.stopWorkoutStartListening() }
     }
 
     override fun onStop() {
         viewModel.stopListening("pageStopped")
+        viewModel.stopWorkoutStartListening()
         super.onStop()
     }
 

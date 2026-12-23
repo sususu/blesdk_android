@@ -22,6 +22,7 @@ import com.huawo.sdk.bluetoothsdk.BluetoothSDK
 import com.huawo.sdk.bluetoothsdk.error.ErrorCode
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.ReminderNotifyCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.RequestBtConnectCallback
+import com.huawo.sdk.bluetoothsdk.interfaces.callback.RequestWorkoutStartCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.event.ReminderNotifyType
 import java.text.SimpleDateFormat
 import java.util.ArrayDeque
@@ -59,6 +60,8 @@ class ReminderListenerViewModel(
     private var btRequestListener: RequestBtConnectCallback? = null
     private var btRequestSession = 0L
     private var btRequestJob: Job? = null
+    private var workoutStartListener: RequestWorkoutStartCallback? = null
+    private var workoutStartSession = 0L
 
     private fun str(resId: Int, vararg args: Any): String =
         LocaleHelper.localizedContext(getApplication()).getString(resId, *args)
@@ -168,6 +171,50 @@ class ReminderListenerViewModel(
         }
     }
 
+    fun startWorkoutStartListening() {
+        if (workoutStartListener != null) return
+        val currentSession = ++workoutStartSession
+        val callback = object : RequestWorkoutStartCallback() {
+            override fun request(workoutType: com.huawo.sdk.bluetoothsdk.interfaces.ops.models.WorkoutType) {
+                val receivedAtMs = System.currentTimeMillis()
+                mainHandler.post {
+                    if (currentSession != workoutStartSession || workoutStartListener == null) return@post
+                    appendEvent(
+                        str(
+                            R.string.workout_start_request_event,
+                            receivedTime(receivedAtMs),
+                            workoutType.name,
+                            workoutType.value,
+                        ),
+                    )
+                    Log.i(TAG, "0x0E workout start request type=$workoutType")
+                }
+            }
+        }
+        try {
+            repository.addDeviceRequestWorkoutStartListener(callback)
+            workoutStartListener = callback
+            showListeningStatus()
+            Log.i(TAG, "0x0E listener registered")
+        } catch (error: Exception) {
+            workoutStartSession++
+            showError("addDeviceRequestWorkoutStartListener", error)
+        }
+    }
+
+    fun stopWorkoutStartListening() {
+        val callback = workoutStartListener ?: return
+        workoutStartSession++
+        try {
+            repository.removeDeviceRequestWorkoutStartListener(callback)
+            workoutStartListener = null
+            showListeningStatus()
+            Log.i(TAG, "0x0E listener removed")
+        } catch (error: Exception) {
+            showError("removeDeviceRequestWorkoutStartListener", error)
+        }
+    }
+
     @SuppressLint("MissingPermission") // BLUETOOTH_CONNECT is checked before registration.
     private suspend fun handleBtRequest(mac: String?) {
         fun requireCurrentDevice(): BluetoothDevice {
@@ -234,7 +281,10 @@ class ReminderListenerViewModel(
     private fun showListeningStatus() {
         val status = str(if (reminderListening) R.string.reminder_listener_listening else R.string.reminder_listener_stopped)
         val btStatus = str(if (btRequestListener != null) R.string.bt_request_listening else R.string.bt_request_stopped)
-        _uiState.update { it.copy(status = "$status\n$btStatus") }
+        val workoutStatus = str(
+            if (workoutStartListener != null) R.string.workout_start_request_listening else R.string.workout_start_request_stopped,
+        )
+        _uiState.update { it.copy(status = "$status\n$btStatus\n$workoutStatus") }
     }
 
     private fun showError(api: String, error: Exception) {
@@ -247,6 +297,7 @@ class ReminderListenerViewModel(
     override fun onCleared() {
         stopListening("viewModelCleared")
         stopBtRequestListening()
+        stopWorkoutStartListening()
         super.onCleared()
     }
 }

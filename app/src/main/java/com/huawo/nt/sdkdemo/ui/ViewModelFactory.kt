@@ -26,6 +26,7 @@ import com.huawo.nt.sdkdemo.ui.features.ManualMeasurementViewModel
 import com.huawo.nt.sdkdemo.ui.features.MusicTransferViewModel
 import com.huawo.nt.sdkdemo.ui.features.NotifyViewModel
 import com.huawo.nt.sdkdemo.ui.features.OtaUpgradeViewModel
+import com.huawo.nt.sdkdemo.ui.features.PhoneScheduleViewModel
 import com.huawo.nt.sdkdemo.ui.features.ReminderListenerViewModel
 import com.huawo.nt.sdkdemo.ui.features.WeatherFeatureSwitchViewModel
 import com.huawo.nt.sdkdemo.ui.features.offlinemap.OfflineMapDownloadViewModel
@@ -73,6 +74,8 @@ class ViewModelFactory(
                 HeartbeatViewModel(application, repository) as T
             modelClass.isAssignableFrom(WeatherFeatureSwitchViewModel::class.java) ->
                 WeatherFeatureSwitchViewModel(application, repository) as T
+            modelClass.isAssignableFrom(PhoneScheduleViewModel::class.java) ->
+                PhoneScheduleViewModel(application, repository) as T
             modelClass.isAssignableFrom(ManualMeasurementViewModel::class.java) ->
                 ManualMeasurementViewModel(application, repository) as T
             modelClass.isAssignableFrom(NotifyViewModel::class.java) ->

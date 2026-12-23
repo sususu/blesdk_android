@@ -36,6 +36,7 @@ import com.huawo.nt.sdkdemo.ui.features.ManualMeasurementFragment
 import com.huawo.nt.sdkdemo.ui.features.MusicTransferFragment
 import com.huawo.nt.sdkdemo.ui.features.NotifyFragment
 import com.huawo.nt.sdkdemo.ui.features.OtaUpgradeFragment
+import com.huawo.nt.sdkdemo.ui.features.PhoneScheduleFragment
 import com.huawo.nt.sdkdemo.ui.features.ReminderListenerFragment
 import com.huawo.nt.sdkdemo.ui.features.WeatherFeatureSwitchFragment
 import com.huawo.nt.sdkdemo.ui.features.offlinemap.OfflineMapDownloadFragment
@@ -141,6 +142,9 @@ class HomeFragment : Fragment() {
         }
         binding.btnWeatherSwitch.setOnClickListener {
             if (viewModel.prepareFeature()) openFeature(WeatherFeatureSwitchFragment())
+        }
+        binding.btnPhoneSchedule.setOnClickListener {
+            if (viewModel.prepareFeature()) openFeature(PhoneScheduleFragment())
         }
         binding.btnManualMeasureJl.setOnClickListener {
             if (viewModel.prepareFeature()) openFeature(ManualMeasurementFragment())
@@ -293,6 +297,7 @@ class HomeFragment : Fragment() {
         binding.btnEventReminder.isEnabled = canFeature
         binding.btnHeartbeat.isEnabled = canFeature
         binding.btnWeatherSwitch.isEnabled = canFeature
+        binding.btnPhoneSchedule.isEnabled = canFeature
         binding.btnManualMeasureJl.isEnabled = canFeature
         binding.btnNotify.isEnabled = canFeature
         binding.btnMusic.isEnabled = canFeature

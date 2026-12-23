@@ -50,7 +50,10 @@ import com.huawo.sdk.bluetoothsdk.interfaces.callback.BreathsCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.ConnectionStateCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.ContactsCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.DeviceInfoCallback
+import com.huawo.sdk.bluetoothsdk.interfaces.callback.DrinkWaterRecordsCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.DrinkWaterReminderCallback
+import com.huawo.sdk.bluetoothsdk.interfaces.callback.PhoneSchedulesCallback
+import com.huawo.sdk.bluetoothsdk.interfaces.callback.RequestWorkoutStartCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.FloatValueWithTimeCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.GoalCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.GpsStatusCallback
@@ -106,7 +109,13 @@ import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.Breaths
 import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.Contact
 import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.DataType
 import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.DeviceInfo
+import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.DrinkWaterGoal
+import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.DrinkWaterRecord
 import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.DrinkWaterReminder
+import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.PhoneScheduleEvent2
+import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.PhoneScheduleSync2
+import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.ScheduleRepeatType
+import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.ScheduleSyncType
 import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.ElectronicCard
 import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.EmergencyContact
 import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.Gender
@@ -1027,6 +1036,72 @@ class BleRepository(private val application: Application) {
         }
     }
 
+    fun addDeviceRequestWorkoutStartListener(callback: RequestWorkoutStartCallback) =
+        BluetoothSDK.addDeviceRequestWorkoutStartListener(callback)
+
+    fun removeDeviceRequestWorkoutStartListener(callback: RequestWorkoutStartCallback) =
+        BluetoothSDK.removeDeviceRequestWorkoutStartListener(callback)
+
+    suspend fun getPhoneSchedules(): List<PhoneScheduleEvent2> =
+        suspendCancellableCoroutine { cont ->
+            BluetoothSDK.getPhoneSchedules(
+                object : PhoneSchedulesCallback() {
+                    override fun onSuccess(events: List<PhoneScheduleEvent2>?) {
+                        mainHandler.post { if (cont.isActive) cont.resume(events.orEmpty()) }
+                    }
+
+                    override fun onFail(code: Int) {
+                        mainHandler.post {
+                            if (cont.isActive) {
+                                cont.resumeWithException(SdkException(code, "getPhoneSchedules failed"))
+                            }
+                        }
+                    }
+                },
+            )
+        }
+
+    suspend fun syncPhoneSchedules2(sync: PhoneScheduleSync2) =
+        awaitVoid("syncPhoneSchedules2 failed type=${sync.syncType}") {
+            BluetoothSDK.syncPhoneSchedules2(sync, it)
+        }
+
+    /** 覆盖同步用的一条当天示例日程，id 固定为 1，便于随后增量删除。 */
+    fun createDemoPhoneSchedule(): PhoneScheduleEvent2 {
+        val start = java.util.Calendar.getInstance()
+        val end = (start.clone() as java.util.Calendar).apply { add(java.util.Calendar.HOUR_OF_DAY, 1) }
+        return PhoneScheduleEvent2().apply {
+            id = 1L
+            isAllDay = false
+            startYear = start.get(java.util.Calendar.YEAR)
+            startMonth = start.get(java.util.Calendar.MONTH) + 1
+            startDay = start.get(java.util.Calendar.DAY_OF_MONTH)
+            startHour = start.get(java.util.Calendar.HOUR_OF_DAY)
+            startMinute = start.get(java.util.Calendar.MINUTE)
+            endYear = end.get(java.util.Calendar.YEAR)
+            endMonth = end.get(java.util.Calendar.MONTH) + 1
+            endDay = end.get(java.util.Calendar.DAY_OF_MONTH)
+            endHour = end.get(java.util.Calendar.HOUR_OF_DAY)
+            endMinute = end.get(java.util.Calendar.MINUTE)
+            title = "SDK Demo"
+            notes = "0x75"
+            repeatType = ScheduleRepeatType.None
+        }
+    }
+
+    fun overwritePhoneScheduleSync(events: List<PhoneScheduleEvent2>): PhoneScheduleSync2 =
+        PhoneScheduleSync2().apply {
+            syncType = ScheduleSyncType.Overwrite
+            this.events = events
+        }
+
+    fun incrementalDeletePhoneScheduleSync(ids: List<Long>): PhoneScheduleSync2 =
+        PhoneScheduleSync2().apply {
+            syncType = ScheduleSyncType.Incremental
+            events = emptyList()
+            deleteIds = ids
+        }
+
     /** 天气功能开关 0x22 / 0x02。读取返回设备当前值。 */
     suspend fun getWeatherFeatureSwitch(): Boolean =
         awaitBoolValue("getWeatherFeatureSwitch failed") { BluetoothSDK.getWeatherFeatureSwitch(it) }
@@ -1335,6 +1410,28 @@ class BleRepository(private val application: Application) {
     suspend fun setDrinkWaterReminder(reminder: DrinkWaterReminder) =
         awaitVoid("setDrinkWaterReminder failed") {
             BluetoothSDK.setDrinkWaterReminder(reminder, it)
+        }
+
+    /** 查询喝水目标与记录。0x9B 分包收齐后回调，goal 来自编号 0。 */
+    suspend fun getAllDrinkWaterRecords(): Pair<DrinkWaterGoal?, List<DrinkWaterRecord>> =
+        suspendCancellableCoroutine { cont ->
+            BluetoothSDK.getAllDrinkWaterRecords(
+                object : DrinkWaterRecordsCallback() {
+                    override fun onSuccess(goal: DrinkWaterGoal?, records: List<DrinkWaterRecord>?) {
+                        mainHandler.post {
+                            if (cont.isActive) cont.resume(goal to records.orEmpty())
+                        }
+                    }
+
+                    override fun onFail(code: Int) {
+                        mainHandler.post {
+                            if (cont.isActive) {
+                                cont.resumeWithException(SdkException(code, "getAllDrinkWaterRecords failed"))
+                            }
+                        }
+                    }
+                },
+            )
         }
 
     fun createDemoDrinkWaterReminder(): DrinkWaterReminder =

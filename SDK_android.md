@@ -1,6 +1,6 @@
 # BluetoothSDK 使用文档
 
-**BluetoothSDK 版本**：2.5.4.130（当前 Demo 本地 AAR）
+**BluetoothSDK 版本**：2.5.4.133（当前 Demo 本地 AAR）
 
 **AI 扩展版本**：1.5.1.30（可选，见 §23）
 
@@ -80,7 +80,7 @@ dependencyResolutionManagement {
 }
 ```
 
-> 账号为厂商只读账号；坐标与版本号以交付清单为准。文中 Maven 的 `2.5.4.126` 为历史坐标示例，不代表具备本文新增接口；使用无屏新增接口时需厂商交付的对应版本。当前 Demo 本地包为 `2.5.4.130`，不据此承诺该版本已发布到 Maven。
+> 账号为厂商只读账号；坐标与版本号以交付清单为准。文中 Maven 的 `2.5.4.126` 为历史坐标示例，不代表具备本文新增接口；使用无屏新增接口时需厂商交付的对应版本。当前 Demo 本地包为 `2.5.4.133`，不据此承诺该版本已发布到 Maven。
 
 #### 模块 `build.gradle` 依赖示例（Maven 方式）
 
@@ -137,7 +137,7 @@ dependencies {
 YourApp/
   app/
     libs/
-      BluetoothSDK-2.5.4.130.aar
+      BluetoothSDK-2.5.4.133.aar
       qjs-watchface-15.0.16.aar          # 思澈表盘/音乐推送需要时
       SifliDFU-1.1.99.aar                # 思澈固件 OTA 需要时（文件名以交付为准）
       sifliezipsdk-2.3.9.aar             # 同上，按需
@@ -153,7 +153,7 @@ repositories {
 }
 
 dependencies {
-    implementation files('libs/BluetoothSDK-2.5.4.130.aar')
+    implementation files('libs/BluetoothSDK-2.5.4.133.aar')
 
     implementation 'androidx.appcompat:appcompat:1.7.1'
     implementation 'androidx.lifecycle:lifecycle-process:2.9.2'
@@ -173,7 +173,7 @@ Kotlin DSL 本地示例：
 
 ```kotlin
 dependencies {
-    implementation(files("libs/BluetoothSDK-2.5.4.130.aar"))
+    implementation(files("libs/BluetoothSDK-2.5.4.133.aar"))
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.lifecycle:lifecycle-process:2.9.2")
     implementation("com.google.android.material:material:1.12.0")
@@ -326,7 +326,7 @@ public class MyApp extends Application {
 查询版本：
 
 ```java
-String ver = BluetoothSDK.getVersion(); // 当前 Demo 如 "2.5.4.130"
+String ver = BluetoothSDK.getVersion(); // 当前 Demo 如 "2.5.4.133"
 ```
 
 ### 3.2 最小闭环流程
@@ -1140,7 +1140,7 @@ HRV：      getHrvV2           / delHrvV2
 
 数据来自设备，不是本地模拟记录；保留现有模型的毫秒时间戳、浮点摄氏度及其他单位，不增加平台判断。新页结果不回写为首页“杰理同步完成”，不清空首页已有汇总；通用 `sync()`、其自动清理和首页底部汇总保持原行为。`getWorkoutV2()` 以 SDK 原始 `Workout` 模型展示运动记录及随回包提供的点列，和 `getStepV2()` 的步数／活动摘要分开；读取不自动删除，也不额外请求 `getWorkoutPoints()`。本页不读取体温 `BODY_TEMPERATURE`；运动接口详见 §10。
 
-当前交付 SDK 的杰理 V2 历史头包／详情使用 `0xBD`，响应校验同步使用 `0xBD`；皮肤温度、呼吸频率删除指令也已切换为 `0xBD`，其他删除类型仍沿用各自原指令。Demo 继续调用上述单项 API，不自行拼包，不增加平台判断或旧 `0xBE` 回退，需要使用匹配的设备固件。同名 `BluetoothSDK-2.5.4.130.aar` 不代表同一构建，替换交付包时应核对 API 与 SHA-256。
+当前交付 SDK 的杰理 V2 历史头包／详情使用 `0xBD`，响应校验同步使用 `0xBD`；皮肤温度、呼吸频率删除指令也已切换为 `0xBD`，其他删除类型仍沿用各自原指令。Demo 继续调用上述单项 API，不自行拼包，不增加平台判断或旧 `0xBE` 回退，需要使用匹配的设备固件。同名 `BluetoothSDK-2.5.4.133.aar` 不代表同一构建，替换交付包时应核对 API 与 SHA-256。
 
 ### 9.3 监测开关与告警
 
@@ -1667,6 +1667,12 @@ drink.setEndTime(new TimePoint(20, 0));
 drink.setInterval(60 * 60);
 BluetoothSDK.setDrinkWaterReminder(drink, boolCallback);
 
+// 查询喝水目标与记录。回调在 0x9B 分包收齐后触发；goal 来自编号 0，records 来自编号 1~255。
+BluetoothSDK.getAllDrinkWaterRecords(new DrinkWaterRecordsCallback() {
+    @Override public void onSuccess(DrinkWaterGoal goal, List<DrinkWaterRecord> records) { }
+    @Override public void onFail(int code) { }
+});
+
 WashHandReminder wash = new WashHandReminder();
 // ... 填充字段
 BluetoothSDK.setWashHandReminder(wash, boolCallback);
@@ -1690,10 +1696,36 @@ BluetoothSDK.editQuickReply(quickReply, boolCallback);
 
 ### 11.4 手机日程同步
 
+旧接口仍可用：
+
 ```java
 List<PhoneScheduleEvent> events = ...;
 BluetoothSDK.syncPhoneSchedules(events, boolCallback);
 ```
+
+新协议 `0x75` 使用 `syncPhoneSchedules2`。覆盖同步替换设备上的全部日程，空列表表示清空。增量同步可同时提交增改列表和删除 id。单次增改最多 `PhoneScheduleEvent2.MAX_COUNT`（20）条。`onSuccess` 只表示本次同步被接受，当前列表需再调用 `getPhoneSchedules`。
+
+```java
+PhoneScheduleEvent2 event = new PhoneScheduleEvent2();
+event.setId(1L);
+event.setTitle("SDK Demo");
+event.setRepeatType(ScheduleRepeatType.None);
+// 起止时间按本地年/月/日/时/分填写
+
+PhoneScheduleSync2 overwrite = new PhoneScheduleSync2();
+overwrite.setSyncType(ScheduleSyncType.Overwrite);
+overwrite.setEvents(Collections.singletonList(event));
+BluetoothSDK.syncPhoneSchedules2(overwrite, boolCallback);
+
+PhoneScheduleSync2 delete = new PhoneScheduleSync2();
+delete.setSyncType(ScheduleSyncType.Incremental);
+delete.setDeleteIds(Collections.singletonList(1L));
+BluetoothSDK.syncPhoneSchedules2(delete, boolCallback);
+
+BluetoothSDK.getPhoneSchedules(phoneSchedulesCallback);
+```
+
+Demo 首页「手机日程」提供读取、覆盖同步示例、删除示例 id 1、清空。
 
 ---
 
@@ -1814,7 +1846,7 @@ BluetoothSDK.setAutoDetectWorkoutsSwitch(false, boolCallback);
 
 “闹钟与提醒（杰里）”页面统一持有一个 `JLAlarmsViewModel`，15 个 SDK 操作按钮共用忙碌状态，同时只处理一个操作，不再拆分三个设置详情页。页面采用状态、功能操作、执行结果的卡片布局；共享 ID 说明保留在操作卡片内，原有设置分组与按钮不变，按钮每行三项，删除文字标红，长文字保持字号换行。读取结果／设置确认直接显示在本页结果区，不混入提醒监听页面的事件列表或订阅状态。请求使用自身 Job 和版本控制；离开页面／ViewModel 清理时取消自身等待并忽略迟到结果，旧请求不能覆盖新操作的忙碌状态。取消等待不撤销 SDK 已排队或发送的命令，不发送自动关闭或回滚。
 
-当前 Demo 的 `BluetoothSDK-2.5.4.130.aar` 按当前源码重新打包，包含本节接口，缺少 `0x15` 时保留默认 `false`；同版本号不代表同一产物，更新交付包时应核对 API 和 SHA-256，不混入重复 AAR。设备默认开关状态、固件支持情况与识别触发条件需通过设备验证，不通过 Demo 平台判断或本地偏好推断。
+当前 Demo 的 `BluetoothSDK-2.5.4.133.aar` 按当前源码重新打包，包含本节接口，缺少 `0x15` 时保留默认 `false`；同版本号不代表同一产物，更新交付包时应核对 API 和 SHA-256，不混入重复 AAR。设备默认开关状态、固件支持情况与识别触发条件需通过设备验证，不通过 Demo 平台判断或本地偏好推断。
 
 ---
 
@@ -1999,7 +2031,7 @@ WL 在线表盘 / WL 自定义表盘共用 WL 传输通道，已有传输进行�
 
 #### 杰理背景编号
 
-当前 Demo 随附的 `BluetoothSDK-2.5.4.130.aar` 已包含 `WlCustomWatchfaceCallback`。示例在安装成功后显示本次背景编号。设备需要使用支持 `JL_N` 命名的配套固件。
+当前 Demo 随附的 `BluetoothSDK-2.5.4.133.aar` 已包含 `WlCustomWatchfaceCallback`。示例在安装成功后显示本次背景编号。设备需要使用支持 `JL_N` 命名的配套固件。
 
 - 继续按 `pw`、背景 1、背景 2…的顺序传入资源，`bgCount` 不包含 `pw`。SDK 统一改写背景的发送名，不修改手机上的文件名。
 - SDK 每次安装都按本批背景顺序从 `JL_1` 开始命名，不记录或累加历史编号。`pw` 不占号，接入方不用取号，单批最多 99 张背景。例如连续安装两张和一张背景，分别使用 `pw、JL_1、JL_2` 和 `pw、JL_1`。
@@ -2276,7 +2308,7 @@ implementation 'com.sifli:sifliwatchfacesdk:2.1.6@aar'
 
 ```text
 libs/
-  BluetoothSDK-2.5.4.130.aar
+  BluetoothSDK-2.5.4.133.aar
   qjs-watchface-15.0.16.aar      # 产出自 watchface 模块，含 SifliWatchSDK
   sifliezipsdk-2.3.9.aar
   siflicore-1.2.7.aar
@@ -2284,7 +2316,7 @@ libs/
 ```
 
 ```groovy
-implementation files('libs/BluetoothSDK-2.5.4.130.aar')
+implementation files('libs/BluetoothSDK-2.5.4.133.aar')
 implementation files('libs/qjs-watchface-15.0.16.aar')
 implementation files('libs/sifliezipsdk-2.3.9.aar')
 implementation files('libs/siflicore-1.2.7.aar')
@@ -3178,6 +3210,7 @@ BluetoothSDK.setPhysiologicalPeriodSetting(setting, boolCallback);
 | `addRingOffListener` | 拒接来电 |
 | `addReminderNotifyListener` | 杰理主动提醒；与 `removeReminderNotifyListener` 成对使用，见 §11.7 |
 | `addProbeListener` | 设备心跳包（0xD8 / 0x15）；与 `removeProbeListener` 成对使用，见 §20.1 |
+| `addDeviceRequestWorkoutStartListener` | 手表请求 App 开启运动（D8 / 0x0E）；与 `removeDeviceRequestWorkoutStartListener` 成对使用 |
 | `addRealtimeIntWithTimeListener` | 带设备毫秒时间戳的整数测量值，见 §9.4 |
 | `addRealtimeFloatWithTimeListener` | 带设备毫秒时间戳的浮点测量值，见 §9.4 |
 | `addNotProperlyWornCallback` | 当前测量的佩戴异常，见 §9.4 |
@@ -3187,6 +3220,18 @@ BluetoothSDK.setPhysiologicalPeriodSetting(setting, boolCallback);
 
 ```java
 BluetoothSDK.setDeviceEventFilter(event -> BluetoothSDK.isBind());
+```
+
+手表通过 D8 / TLV `0x0E` 请求 App 开启运动，回调给出 `WorkoutType`。Demo「提醒监听」页可单独开始或停止该监听，只展示请求，不自动开始运动。
+
+```java
+RequestWorkoutStartCallback workoutStartListener = new RequestWorkoutStartCallback() {
+    @Override public void request(WorkoutType workoutType) {
+        // 按产品决定是否调用开始运动。Demo 只展示 workoutType。
+    }
+};
+BluetoothSDK.addDeviceRequestWorkoutStartListener(workoutStartListener);
+BluetoothSDK.removeDeviceRequestWorkoutStartListener(workoutStartListener);
 ```
 
 ### 20.1 心跳包
@@ -3286,7 +3331,7 @@ private void syncEnvironmentAndEndBind() {
 
 ### 23.1 依赖与权限
 
-当前 Demo 的本地交付版本为 `BluetoothSDK-2.5.4.130.aar` 和 `ai-1.5.1.30.aar`。AI 包是独立扩展，并非 BluetoothSDK 内置能力；本地 AAR 不携带 Maven 的传递依赖描述，不能只复制一个 `ai-*.aar` 就认为集成完成。
+当前 Demo 的本地交付版本为 `BluetoothSDK-2.5.4.133.aar` 和 `ai-1.5.1.30.aar`。AI 包是独立扩展，并非 BluetoothSDK 内置能力；本地 AAR 不携带 Maven 的传递依赖描述，不能只复制一个 `ai-*.aar` 就认为集成完成。
 
 当前 Demo 的配套厂商包包括 `QW_release_V4.7.2.aar`（AFlash）、`qjs-watchface-15.0.16.aar`、`BmpConvert_V1.6.0_10608_qiwo.aar`、`jl_pack_resource_V1.0.0_10_qiwo.aar`，以及所需 `sifliezipsdk`／`siflicore`／`sifliwatchfacesdk`。这是 Demo 完整运行时清单中的 AI 相关部分，不声明为任意产品都可裁剪的最小依赖；`AiCenter` 共用表盘等类型，裁剪需核对厂商交付要求。
 

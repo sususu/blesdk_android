@@ -13,7 +13,7 @@ It covers the full product flow used in production apps:
 | Language | Kotlin (JVM 11) |
 | minSdk / targetSdk / compileSdk | 28 / 36 / 36 |
 | versionName / versionCode | `1.0` / `1` |
-| BluetoothSDK | **2.5.4.130** (`com.huawo.sdk.bluetoothsdk.BluetoothSDK`) |
+| BluetoothSDK | **2.5.4.133** (`com.huawo.sdk.bluetoothsdk.BluetoothSDK`) |
 | AI extension | **1.5.1.30** (`com.huawo.ai.AiCenter`) |
 | API reference | [`SDK_android.md`](./SDK_android.md) (Chinese, full SDK usage) |
 | AI chat / watchface / translate | [`AI_SDK_聊天_表盘_翻译.md`](./AI_SDK_聊天_表盘_翻译.md) (ZH) · [`AI_SDK_Chat_Watchface_Translate.md`](./AI_SDK_Chat_Watchface_Translate.md) (EN) |
@@ -48,11 +48,12 @@ It covers the full product flow used in production apps:
 | Auto-reconnect | Cold-start restore + unexpected disconnect retry |
 | Health sync | Legacy one-click sync plus a separate JieLi command page with nine independent reads and eight explicit deletes |
 | Goals | Read / write demo goals |
-| Alarms & reminders | Generic alarms and sedentary / drink / wash-hand reminders |
+| Alarms & reminders | Generic alarms, sedentary / drink / wash-hand reminders, and drink-water goal plus records |
 | Alarms & reminders (JieLi) | Independent Home entry; alarm / custom-reminder read, add and delete, plus low-battery, vibration and workout auto-detection settings |
 | Automatic monitoring | Read / set heart-rate, SpO2, stress, skin-temperature and respiratory-rate monitoring |
 | Manual measurement (JieLi) | Start heart rate, SpO2, stress, HRV, respiratory rate or skin temperature; stop / retry stop with device callbacks |
-| Reminder listener (JieLi) | Independent reminder and device-requested classic Bluetooth connection examples |
+| Reminder listener (JieLi) | Independent reminder, classic Bluetooth connection, and device workout-start request examples |
+| Phone schedule | Read, overwrite, incrementally delete, and clear 0x75 schedules |
 | Heartbeat | Listen for device heartbeat packets (0xD8 / 0x15) and set the interval in minutes; 0 turns it off |
 | Weather switch | Read, turn on, or turn off the device weather feature switch (0x22 / 0x02) |
 | AI analysis | Exercise / health analysis, insight, body status and daily sleep reports with fixed sample inputs and real SDK requests |
@@ -410,7 +411,7 @@ All `*.aar` files in `app/libs/` are loaded by `fileTree`; `BmpConvert` is inclu
 
 | AAR | Role |
 |-----|------|
-| `BluetoothSDK-2.5.4.130.aar` | Main BLE SDK |
+| `BluetoothSDK-2.5.4.133.aar` | Main BLE SDK |
 | `ai-1.5.1.30.aar` | AI analysis and other AI integration APIs |
 | `QW_release_V4.7.2.aar` | AFlash runtime used by AI |
 | `BmpConvert_V1.6.0_10608_qiwo.aar` | JieLi watchface image conversion runtime |
