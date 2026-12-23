@@ -1,8 +1,10 @@
 package com.huawo.nt.sdkdemo.ui.features
 
 import android.app.Application
+import android.app.KeyguardManager
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,7 +13,14 @@ import com.huawo.nt.sdkdemo.data.repository.BleRepository
 import com.huawo.nt.sdkdemo.util.LocaleHelper
 import com.huawo.nt.sdkdemo.util.awaitVoid
 import com.huawo.sdk.bluetoothsdk.BluetoothSDK
+import com.huawo.sdk.bluetoothsdk.interfaces.callback.RequestWorkoutStartCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.callback.RequestWorkoutSyncCallback
+import com.huawo.sdk.bluetoothsdk.interfaces.callback.WorkoutRealtimeDataUpdatedCallback
+import com.huawo.sdk.bluetoothsdk.interfaces.callback.WorkoutStatusChangedCallback
+import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.WorkoutRealtimeData
+import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.WorkoutState
+import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.WorkoutStatus
+import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.WorkoutType
 import com.huawo.sdk.bluetoothsdk.wl.models.ActivityDataType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -42,6 +51,119 @@ class JLDataSyncViewModel(
     private var requestJob: Job? = null
     private var requestVersion = 0L
     private val mainHandler = Handler(Looper.getMainLooper())
+    var pageResumed = false
+    private var workoutListener: WorkoutListener? = null
+
+    // Each subscription owns its callbacks. Queued events from an old subscription are ignored.
+    private inner class WorkoutListener(val mac: String) : RequestWorkoutStartCallback() {
+        var running = false
+        // JT01 can end a workout with E4/STOPPED alone, without a D8 status notification.
+        val realtimeListener = object : WorkoutRealtimeDataUpdatedCallback() {
+            override fun onUpdate(realtimeData: WorkoutRealtimeData) {
+                if (realtimeData.state != WorkoutState.STOPPED) return
+                mainHandler.post {
+                    if (workoutListener !== this@WorkoutListener || !isConnectedTarget(mac)) return@post
+                    running = false
+                    Log.i(TAG, "E4 STOPPED: ready for next D8/0E request")
+                    if (!_uiState.value.busy) {
+                        _uiState.update { it.copy(status = str(R.string.jl_workout_listening)) }
+                    }
+                }
+            }
+        }
+        val statusListener = object : WorkoutStatusChangedCallback() {
+            override fun onUpdate(status: WorkoutStatus) {
+                mainHandler.post {
+                    if (workoutListener === this@WorkoutListener) running = status == WorkoutStatus.Working
+                }
+            }
+        }
+
+        override fun request(workoutType: WorkoutType) {
+            mainHandler.post {
+                if (workoutListener === this) handleWorkoutStartRequest(this, workoutType)
+            }
+        }
+    }
+
+    private fun isConnectedTarget(mac: String): Boolean =
+        repository.isConnected() &&
+            mac.equals(repository.currentConnectedMac(), ignoreCase = true) &&
+            targetMac?.equals(mac, ignoreCase = true) != false
+
+    fun startWorkoutStartListening() {
+        if (workoutListener != null) return
+        val mac = repository.currentConnectedMac()
+        if (mac.isNullOrBlank() || !isConnectedTarget(mac)) {
+            Log.w(TAG, "D8/0E registration skipped: connected=${repository.isConnected()} targetMatches=${targetMac?.equals(mac, true)}")
+            _uiState.update { it.copy(status = str(R.string.jl_data_workout_device_changed)) }
+            return
+        }
+        val listener = WorkoutListener(mac)
+        workoutListener = listener
+        BluetoothSDK.addWorkoutStatusChangedCallback(listener.statusListener)
+        BluetoothSDK.addWorkoutRealtimeDataUpdatedListener(listener.realtimeListener)
+        repository.addWorkoutStartListener(listener)
+        Log.i(TAG, "D8/0E listening")
+        _uiState.update { it.copy(status = str(R.string.jl_workout_listening), result = "") }
+    }
+
+    fun stopWorkoutStartListening() {
+        val listener = workoutListener ?: return
+        workoutListener = null
+        repository.removeWorkoutStartListener(listener)
+        BluetoothSDK.removeWorkoutStatusChangedCallback(listener.statusListener)
+        BluetoothSDK.removeWorkoutRealtimeDataUpdatedListener(listener.realtimeListener)
+        Log.i(TAG, "D8/0E listener removed")
+        _uiState.update { it.copy(status = str(R.string.jl_workout_stopped_listening)) }
+    }
+
+    private fun handleWorkoutStartRequest(listener: WorkoutListener, type: WorkoutType) {
+        val app = getApplication<Application>()
+        if (!pageResumed || app.getSystemService(PowerManager::class.java)?.isInteractive != true ||
+            app.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != false
+        ) {
+            Log.i(TAG, "D8/0E ignored type=$type page not visible")
+            return
+        }
+        if (!isConnectedTarget(listener.mac)) {
+            Log.w(TAG, "D8/0E ignored type=$type device disconnected or changed")
+            stopWorkoutStartListening()
+            _uiState.update { it.copy(status = str(R.string.jl_data_workout_device_changed)) }
+            return
+        }
+        if (_uiState.value.busy || listener.running) {
+            Log.i(TAG, "D8/0E ignored type=$type busy=${_uiState.value.busy} running=${listener.running}")
+            if (!_uiState.value.busy) _uiState.update { it.copy(status = str(R.string.jl_workout_duplicate)) }
+            return
+        }
+        val version = ++requestVersion
+        val details = str(R.string.jl_workout_requested, type.name, type.value)
+        _uiState.update { it.copy(busy = true, status = str(R.string.jl_workout_starting), result = details) }
+        requestJob = viewModelScope.launch {
+            try {
+                Log.i(TAG, "D8/0E START type=$type value=${type.value} interval=1 request=$version")
+                repository.startWorkoutFromWatch(type)
+                if (version != requestVersion || workoutListener !== listener) return@launch
+                check(isConnectedTarget(listener.mac)) { str(R.string.jl_data_workout_device_changed) }
+                listener.running = true
+                Log.i(TAG, "D8/0E START acknowledged type=$type request=$version")
+                _uiState.update { it.copy(status = str(R.string.jl_workout_started)) }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.e(TAG, "D8/0E START failed type=$type request=$version", error)
+                if (version == requestVersion && workoutListener === listener) {
+                    _uiState.update { it.copy(status = str(R.string.feature_failed, error.message.orEmpty())) }
+                }
+            } finally {
+                if (version == requestVersion) {
+                    requestJob = null
+                    _uiState.update { it.copy(busy = false) }
+                }
+            }
+        }.takeIf { it.isActive }
+    }
 
     /** Store navigation context only; entering the page does not reconnect or issue a data command. */
     fun setTargetMac(mac: String?) {
@@ -79,6 +201,7 @@ class JLDataSyncViewModel(
         BluetoothSDK.addDeviceRequestWorkoutSyncListener(listener)
         try {
             awaitVoid("stopWorkout failed") { BluetoothSDK.stopWorkout(it) }
+            workoutListener?.running = false
             _uiState.update { it.copy(status = str(R.string.jl_data_wait_workout_ready)) }
             val notified = withTimeoutOrNull(5_000L) { ready.await() } != null
             Log.i(TAG, if (notified) "Workout detail trigger=0x16" else "Workout detail trigger=timeout (5000ms)")
@@ -175,6 +298,7 @@ class JLDataSyncViewModel(
     }
 
     override fun onCleared() {
+        stopWorkoutStartListening()
         cancelRequest("viewModelCleared")
         super.onCleared()
     }

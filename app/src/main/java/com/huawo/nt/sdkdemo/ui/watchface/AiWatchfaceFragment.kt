@@ -34,8 +34,6 @@ import com.huawo.nt.sdkdemo.util.LocaleHelper
 import com.huawo.nt.sdkdemo.util.PcmPlayer
 import com.huawo.sdk.bluetoothsdk.BluetoothSDK
 import com.huawo.sdk.bluetoothsdk.HwPlatformType
-import com.huawo.sdk.bluetoothsdk.interfaces.callback.DeviceInfoCallback
-import com.huawo.sdk.bluetoothsdk.interfaces.callback.StringValueCallback
 import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.AppStatus
 import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.DeviceInfo
 import com.huawo.watchface.custom.SifliCustomWatchface
@@ -194,8 +192,6 @@ class AiWatchfaceFragment : Fragment(), AiEvent, IErrorMessageProvider {
         binding.btnRecord.setOnClickListener { toggleDebugRecord() }
 
         fetchDeviceId()
-        fetchDeviceInfoForRecordCapability()
-        startAiCenter()
     }
 
     override fun onDestroyView() {
@@ -271,8 +267,6 @@ class AiWatchfaceFragment : Fragment(), AiEvent, IErrorMessageProvider {
     }
 
     private fun restoreFields() {
-        val id = SpUtils.getString("etID", "")
-        if (id.isNotBlank()) binding.etDeviceId.setText(id)
         binding.etWidth.setText(SpUtils.getInt("etWidth", 480).toString())
         binding.etHeight.setText(SpUtils.getInt("etHeight", 480).toString())
         binding.etCorner.setText(SpUtils.getInt("etRadius", 240).toString())
@@ -288,66 +282,20 @@ class AiWatchfaceFragment : Fragment(), AiEvent, IErrorMessageProvider {
         platformChoices.getOrElse(binding.spinnerPlatform.selectedItemPosition) { PlatformChoice.SIFLI }
 
     // -------------------------------------------------------------------------
-    // Firmware DeviceInfo → record capability + platform hint
+    // Firmware identity and recording capability come from the same response.
     // -------------------------------------------------------------------------
 
-    /**
-     * Loads [BluetoothSDK.getDeviceInfo] to read `recordFromDevice` and `protocolVersion`.
-     * HaWoFit persists these on connect/bind; the demo reads them live for Auto mode.
-     */
-    private fun fetchDeviceInfoForRecordCapability() {
-        BluetoothSDK.getDeviceInfo(
-            object : DeviceInfoCallback() {
-                override fun onSuccess(deviceInfo: DeviceInfo) {
-                    mainHandler.post {
-                        if (_binding == null) return@post
-                        firmwareRecordFromDevice = deviceInfo.isRecordFromDevice
-                        binding.tvFirmwareRecordHint.text =
-                            getString(
-                                R.string.ai_wf_fw_record_hint,
-                                deviceInfo.isRecordFromDevice.toString(),
-                            )
-                        appendLine("DeviceInfo recordFromDevice=${deviceInfo.isRecordFromDevice}")
-                        // Re-apply recording Auto once firmware capability is known; never change the selected platform.
-                        if (aiStarted && selectedRecordMode() == RecordMode.AUTO) {
-                            applyRecordingPath(logResult = true)
-                        }
-                    }
-                }
-
-                override fun onFail(code: Int) {
-                    mainHandler.post {
-                        appendLine("getDeviceInfo failed: $code (Auto mode falls back to watch if JIELI forced)")
-                    }
-                }
-            },
-        )
-    }
-
     private fun fetchDeviceId() {
-        binding.tvStatus.setText(R.string.ai_wf_fetching_id)
-        BluetoothSDK.getDeviceID(
-            object : StringValueCallback() {
-                override fun onSuccess(value: String?) {
-                    mainHandler.post {
-                        if (_binding == null) return@post
-                        if (!value.isNullOrBlank()) {
-                            binding.etDeviceId.setText(value)
-                            SpUtils.putString("etID", value)
-                        }
-                        binding.tvStatus.setText(R.string.feature_ready)
-                    }
-                }
-
-                override fun onFail(code: Int) {
-                    mainHandler.post {
-                        if (_binding == null) return@post
-                        binding.tvStatus.text = getString(R.string.feature_failed, code.toString())
-                        appendLine(getString(R.string.ai_wf_fetch_id_fail, code))
-                    }
-                }
-            },
-        )
+        firmwareRecordFromDevice = null
+        fetchAiDeviceId(binding.etDeviceId, binding.btnApply, binding.tvStatus) { info ->
+            if (info != null) {
+                firmwareRecordFromDevice = info.isRecordFromDevice
+                binding.tvFirmwareRecordHint.text =
+                    getString(R.string.ai_wf_fw_record_hint, info.isRecordFromDevice.toString())
+                appendLine("DeviceInfo recordFromDevice=${info.isRecordFromDevice}")
+            }
+            startAiCenter()
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -507,7 +455,7 @@ class AiWatchfaceFragment : Fragment(), AiEvent, IErrorMessageProvider {
      * 6. [setDeviceInfo] with explicit [HwPlatformType]
      * 7. [startWorking]
      */
-    private fun startAiCenter() {
+    private fun startAiCenter(persist: Boolean = false) {
         val device = BluetoothSDK.getConnectedDevice()
         if (device == null) {
             binding.tvStatus.setText(R.string.ai_wf_need_connect)
@@ -533,7 +481,7 @@ class AiWatchfaceFragment : Fragment(), AiEvent, IErrorMessageProvider {
         )
         AiCenter.getInstance().setKeyAndSecret(AI_DEMO_KEY, AI_DEMO_SECRET)
         applyRecordingPath(logResult = true)
-        AiCenter.getInstance().setDeviceInfo(buildDeviceInfo())
+        AiCenter.getInstance().setDeviceInfo(buildDeviceInfo(persist))
         AiCenter.getInstance().startWorking()
         aiStarted = true
         appendLine(getString(R.string.ai_wf_started))
@@ -541,15 +489,22 @@ class AiWatchfaceFragment : Fragment(), AiEvent, IErrorMessageProvider {
     }
 
     private fun applyDeviceInfo() {
+        if (binding.etDeviceId.text?.toString().validAiDeviceId() == null) {
+            fetchDeviceId()
+            return
+        }
+        if (BluetoothSDK.getConnectedDevice() == null) {
+            binding.tvStatus.setText(R.string.ai_wf_need_connect)
+            return
+        }
         if (!aiStarted) {
-            startAiCenter()
+            startAiCenter(persist = true)
             if (!aiStarted) return
         } else {
+            applyRecordingPath(logResult = true)
+            AiCenter.getInstance().setDeviceInfo(buildDeviceInfo(persist = true))
             AiCenter.getInstance().startWorking()
         }
-        applyRecordingPath(logResult = true)
-        val info = buildDeviceInfo(persist = true)
-        AiCenter.getInstance().setDeviceInfo(info)
         binding.tvFirmwareRecordHint.text =
             getString(
                 R.string.ai_wf_applied_path,
@@ -557,7 +512,7 @@ class AiWatchfaceFragment : Fragment(), AiEvent, IErrorMessageProvider {
                 resolvePlatform().name,
                 speakOnWatchForDebugRecord().toString(),
             )
-        appendLine(getString(R.string.ai_wf_device_info, info.toString()))
+        appendLine(getString(R.string.ai_wf_device_info, AiCenter.getInstance().deviceInfo.toString()))
         Toast.makeText(requireContext(), R.string.ai_wf_info_applied, Toast.LENGTH_SHORT).show()
     }
 
@@ -576,7 +531,6 @@ class AiWatchfaceFragment : Fragment(), AiEvent, IErrorMessageProvider {
         val platform = resolvePlatform()
 
         if (persist) {
-            SpUtils.putString("etID", id)
             SpUtils.putInt("etWidth", width)
             SpUtils.putInt("etHeight", height)
             SpUtils.putInt("etRadius", corner)

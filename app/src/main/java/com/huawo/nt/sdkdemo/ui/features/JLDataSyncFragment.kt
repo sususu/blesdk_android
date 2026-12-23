@@ -33,7 +33,6 @@ class JLDataSyncFragment : BaseFeatureFragment() {
         addActionButton(actions, R.string.jl_data_read_skin) { viewModel.readSkinTemperature() }
         addActionButton(actions, R.string.jl_data_read_breaths) { viewModel.readBreaths() }
         addActionButton(actions, R.string.jl_data_read_workout) { viewModel.readWorkout() }
-        addActionButton(actions, R.string.jl_data_stop_and_read_workout) { viewModel.stopAndReadWorkout() }
         addActionButton(actions, R.string.jl_data_read_resting_heart) { viewModel.readRestingHeartRate() }
         addActionButton(actions, R.string.jl_data_read_training_load) { viewModel.readTrainingLoad() }
         addActionButton(actions, R.string.jl_data_read_pai) { viewModel.readPai() }
@@ -47,9 +46,25 @@ class JLDataSyncFragment : BaseFeatureFragment() {
         addActionButton(actions, R.string.jl_data_delete_skin, destructive = true) { viewModel.deleteSkinTemperature() }
         addActionButton(actions, R.string.jl_data_delete_breaths, destructive = true) { viewModel.deleteBreaths() }
         addActionButton(actions, R.string.jl_data_delete_workout, destructive = true) { viewModel.deleteWorkout() }
+
+        val controls = addActionCard(container, R.string.jl_workout_controls)
+        addActionButton(controls, R.string.jl_workout_listen) { viewModel.startWorkoutStartListening() }
+        addActionButton(controls, R.string.jl_workout_unlisten) { viewModel.stopWorkoutStartListening() }
+        addActionButton(controls, R.string.jl_data_stop_and_read_workout) { viewModel.stopAndReadWorkout() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.pageResumed = true
+    }
+
+    override fun onPause() {
+        viewModel.pageResumed = false
+        super.onPause()
     }
 
     override fun onStop() {
+        viewModel.stopWorkoutStartListening()
         viewModel.cancelRequest("pageStopped")
         super.onStop()
     }

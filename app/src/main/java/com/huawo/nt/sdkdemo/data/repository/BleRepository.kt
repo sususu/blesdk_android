@@ -145,6 +145,9 @@ import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.UserInfo
 import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.VibrationSettings
 import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.WashHandReminder
 import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.Workout
+import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.WorkoutAction
+import com.huawo.sdk.bluetoothsdk.interfaces.ops.models.WorkoutType
+import com.huawo.sdk.bluetoothsdk.interfaces.ops.SetWorkoutAction
 import com.huawo.sdk.bluetoothsdk.interfaces.utils.LanguageUtils
 import com.huawo.sdk.bluetoothsdk.spp.SppFilesTransferTask
 import java.io.File
@@ -856,6 +859,21 @@ class BleRepository(private val application: Application) {
                 override fun onHrvs(list: List<Hrv>?) = Unit
             })
         }
+    }
+
+    fun addWorkoutStartListener(callback: RequestWorkoutStartCallback) =
+        BluetoothSDK.addDeviceRequestWorkoutStartListener(callback)
+
+    fun removeWorkoutStartListener(callback: RequestWorkoutStartCallback) =
+        BluetoothSDK.removeDeviceRequestWorkoutStartListener(callback)
+
+    suspend fun startWorkoutFromWatch(type: WorkoutType) {
+        val param = SetWorkoutAction.SetWorkoutActionParam().apply {
+            action = WorkoutAction.START
+            this.type = type
+            dataUpdateInterval = 1
+        }
+        awaitVoid("setWorkoutAction START failed type=$type") { BluetoothSDK.setWorkoutAction(param, it) }
     }
 
     suspend fun deleteSports() = awaitVoid("deleteSports failed") { BluetoothSDK.delSports(it) }

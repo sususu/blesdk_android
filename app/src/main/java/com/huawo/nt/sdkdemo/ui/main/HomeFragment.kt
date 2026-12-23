@@ -261,6 +261,7 @@ class HomeFragment : Fragment() {
             binding.deviceName.text =
                 if (device.name.isNullOrBlank()) getString(R.string.unknown_device) else device.name
             binding.deviceMac.text = device.macAddress
+            binding.deviceId.text = getString(R.string.home_device_id, state.deviceId ?: "--")
             binding.deviceState.text =
                 if (state.bound) getString(R.string.bound) else getString(R.string.connected)
         }

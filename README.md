@@ -236,6 +236,8 @@ Home then writes MAC / name / info into `BoundDeviceStore` and enables auto-reco
 
 The JieLi page covers step / activity, heart rate, sleep, HRV, SpO2, stress, skin temperature, respiratory rate and Workout history. Workout uses its independent `getWorkoutV2` read, displays the SDK model and any point lists returned with it, and provides a separate `delWorkouts` action to delete all device Workout history. Reading never triggers deletion or a separate point request. Separate resting heart rate, training load and screenless PAI buttons each request one `getActivityDataV2` type. The read / delete mappings and deletion boundaries are documented in [SDK guide §9](./SDK_android.md#9-健康数据同步).
 
+Connect the watch over BLE, then tap **Listen for workout start requests** under **Sync (JieLi) → Workout controls**. This example works without binding. With the page in the foreground and the screen unlocked, a JT01 `0xD8` request (TLV `0x0E`) starts the requested workout with a one-second update interval. The page shows the watch's requested type and the START acknowledgement or error. Stopping the listener leaves the workout running. Use **Stop workout and read details** to end it.
+
 ### Goals / Alarms / Notify
 
 Action-list screens built on `BaseFeatureFragment` + feature ViewModels.  
